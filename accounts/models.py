@@ -34,6 +34,8 @@ class User(AbstractUser):
     ]
 
     email = models.EmailField(unique=True)
+    # A normalized, small JPEG lives with the account, including serverless installs.
+    profile_photo = models.TextField(blank=True, editable=False)
     role = models.CharField(max_length=6, choices=Role.choices, default=Role.RIDER)
     phone_number = models.CharField(
         max_length=16,

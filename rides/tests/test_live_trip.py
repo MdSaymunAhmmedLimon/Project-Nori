@@ -65,6 +65,34 @@ class LiveTripTests(APITestCase):
             self.assertEqual(self.client.post(self.url, {'content': content}).status_code, 400)
         self.assertFalse(RideMessage.objects.exists())
 
+    @patch('rides.services.notify')
+    @patch('rides.services.publish')
+    def test_retried_message_is_stored_and_notified_once(self, publish, notify):
+        data = {'content': 'At the entrance', 'request_id': str(uuid.uuid4())}
+        first = self.client.post(self.url, data)
+        retry = self.client.post(self.url, data)
+        self.assertEqual(first.status_code, 201)
+        self.assertEqual(retry.data['id'], first.data['id'])
+        self.assertEqual(RideMessage.objects.count(), 1)
+        publish.assert_called_once()
+        notify.assert_called_once()
+        # A lost response can be retried after the trip ends, with no new write.
+        self.ride.status = 'COMPLETED'
+        self.ride.save()
+        self.assertEqual(self.client.post(self.url, data).data['id'], first.data['id'])
+        self.assertEqual(self.client.post(self.url, {**data, 'content': 'Changed'}).status_code, 409)
+        self.client.force_authenticate(self.stranger)
+        self.assertEqual(self.client.post(self.url, data).status_code, 404)
+
+    def test_identical_text_is_allowed_for_intentional_new_messages(self):
+        for _ in range(2):
+            response = self.client.post(self.url, {'content': 'Hello', 'request_id': str(uuid.uuid4())})
+            self.assertEqual(response.status_code, 201)
+        self.assertEqual(RideMessage.objects.count(), 2)
+
+    def test_message_request_id_must_be_a_uuid(self):
+        self.assertEqual(self.client.post(self.url, {'content': 'Hi', 'request_id': 'invalid'}).status_code, 400)
+
     def test_driver_movement_reaches_rider_and_is_private(self):
         self.client.force_authenticate(self.driver)
         location = {'latitude': '23.809100', 'longitude': '90.411200'}

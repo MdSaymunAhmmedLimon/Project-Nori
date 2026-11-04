@@ -1,11 +1,13 @@
 from django.contrib.auth.views import LogoutView
 from django.urls import path
 
-from . import account_views, operations, position_views, views
-from .health import health
+from . import account_views, coupon_views, operations, position_views, views
+from .health import health, live
 
 app_name = "webapp"
 urlpatterns = [
+    path("offers/", coupon_views.wallet, name="coupon-wallet"),
+    path("operations/coupons/", coupon_views.campaigns, name="coupon-campaigns"),
     path("", views.home, name="home"),
     path("login/", views.WebLoginView.as_view(), name="login"),
     path("register/", views.register, name="register"),
@@ -40,4 +42,5 @@ urlpatterns = [
     path("operations/lost-items/<int:pk>/update/", operations.update_report, name="operations-lost-item"),
     path("operations/<str:section>/", operations.listing, name="operations-list"),
     path("health/", health, name="health"),
+    path("health/live/", live, name="health-live"),
 ]

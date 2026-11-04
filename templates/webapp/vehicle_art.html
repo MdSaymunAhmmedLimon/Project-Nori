@@ -1,17 +1,68 @@
-<svg class="vehicle-art vehicle-{{ kind|default:'STANDARD'|lower }}" viewBox="0 0 160 88" fill="none" aria-hidden="true" focusable="false">
-  <ellipse cx="81" cy="74" rx="65" ry="6" fill="#153e35" opacity=".09"/>
+<svg class="vehicle-art vehicle-{{ kind|default:'STANDARD'|lower }}" viewBox="0 0 160 100" fill="none" aria-hidden="true" focusable="false">
+  <g class="vehicle-depth-art">
+  <ellipse cx="81" cy="86" rx="65" ry="7" fill="#040e1b" opacity=".28"/>
   {% if kind == 'MOTO' %}
-  <circle cx="39" cy="59" r="19" fill="#263833"/><circle cx="39" cy="59" r="11" fill="#c5d2cf"/><circle cx="121" cy="59" r="19" fill="#263833"/><circle cx="121" cy="59" r="11" fill="#c5d2cf"/>
-  <path d="m39 59 23-28 27 28H39Zm49 0 18-29 15 29M100 17h10l7 15" stroke="#315c4f" stroke-width="7" stroke-linejoin="round"/>
-  <path d="M55 29h33l12 13H64Z" fill="#51977a"/><path d="M47 25h29" stroke="#1c3029" stroke-width="7" stroke-linecap="round"/><path d="m96 25 10-9 6 12" fill="#b7d8b0"/>
+  <ellipse cx="40" cy="66" rx="18" ry="21" fill="#091623"/>
+  <ellipse cx="36" cy="65" rx="16" ry="20" fill="#26394b" stroke="#526778" stroke-width="2"/>
+  <ellipse cx="36" cy="65" rx="9" ry="12" fill="#9bb7c5"/>
+  <ellipse cx="36" cy="65" rx="5" ry="8" fill="#384d60"/>
+  <ellipse cx="125" cy="66" rx="18" ry="21" fill="#091623"/>
+  <ellipse cx="121" cy="65" rx="16" ry="20" fill="#26394b" stroke="#526778" stroke-width="2"/>
+  <ellipse cx="121" cy="65" rx="9" ry="12" fill="#9bb7c5"/>
+  <ellipse cx="121" cy="65" rx="5" ry="8" fill="#384d60"/>
+  <path d="m36 65 24-30 27 30H36Zm50 0 20-31 15 31" stroke="#557e85" stroke-width="6" stroke-linejoin="round"/>
+  <path d="m104 19 10 3 7 43" stroke="#c2d8e2" stroke-width="5" stroke-linecap="round"/>
+  <path d="m95 17 13-2 8 7" stroke="#213646" stroke-width="5" stroke-linecap="round"/>
+  <path class="vehicle-side" d="m54 35 28-4 22 14-18 13-25-7Z"/>
+  <path class="vehicle-body" d="m54 35 21-10 25 6 4 14-23-5-20 11Z"/>
+  <path class="vehicle-top" d="m54 35 21-10 25 6-19 9Z"/>
+  <path d="m43 29 10-5 25 4-7 8-28-2Z" fill="#172a3c"/>
+  <path d="m44 29 27 3" stroke="#657987" stroke-width="2" stroke-linecap="round"/>
+  <path class="vehicle-body" d="m102 26 12-2 8 13-15 2Z"/>
+  <path d="m113 27 6 9-9 1-4-8Z" fill="#fff1b5"/>
+  <path d="m91 64 12-3" stroke="#c6dce0" stroke-width="5" stroke-linecap="round"/>
   {% else %}
-  <path d="M15 46 32 39 48 18h53l24 22 19 7 4 17H12Z" fill="{% if kind == 'COMFORT' %}#2e4b42{% elif kind == 'XL' %}#b4c9be{% else %}#e2e9e6{% endif %}" stroke="#719083" stroke-width="1.5"/>
-  <path d="m39 39 13-16h23v16H39Zm42 0V23h17l19 16H81Z" fill="#789c99"/>
-  <path d="m55 25 17 0-17 12H44Zm29 0h8l-8 8Z" fill="#c8deda" opacity=".7"/>
-  <path d="M15 49h19l-4 7H13m115-11 15 6v5h-13" fill="#fffdf0"/>
-  <path d="M77 42v20M46 44v17M85 45h9M53 45h8M16 64h128" stroke="#719083" stroke-width="1.5"/>
-  <circle cx="40" cy="63" r="14" fill="#24352f"/><circle cx="40" cy="63" r="7" fill="#cbd6d1"/><circle cx="121" cy="63" r="14" fill="#24352f"/><circle cx="121" cy="63" r="7" fill="#cbd6d1"/>
-  <path d="M37 63h6m-3-3v6m78-3h6m-3-3v6" stroke="#6e8178" stroke-width="2"/>
-  {% if kind == 'XL' %}<path d="M47 14h52" stroke="#6b8879" stroke-width="4" stroke-linecap="round"/>{% endif %}
+  <ellipse cx="135" cy="65" rx="9" ry="13" fill="#091623"/>
+  <path class="vehicle-side" d="m12 48 110 12 25-14v22l-24 14L12 67Z"/>
+  <path class="vehicle-body" d="m12 48 23-10 18-23 49 6 24 20 21 5-24 17Z"/>
+  <path class="vehicle-top" d="m35 38 18-23 49 6-24 12Z"/>
+  <path d="m42 39 15-18 19 3v22Zm40 8V25l17 2 20 18-18 5Z" fill="#244858"/>
+  <path d="m47 37 12-13 9 1-13 15Zm39-9 10 1 10 9-20-3Z" fill="#a1d9df" opacity=".75"/>
+  <path class="vehicle-top" d="m101 50 24-9 22 5-24 13Z"/>
+  <path d="m13 49 109 14 23-14" stroke="#efffff" stroke-opacity=".6" stroke-width="1.5"/>
+  <path class="vehicle-edge" d="m77 49 1 21M42 46l-1 17m47-9 9 1m-43-6 8 1" stroke-width="1.5" stroke-linecap="round"/>
+  <path d="m124 66 19-11v5l-19 11Z" fill="#102d3a"/>
+  <path d="m125 61 7-4v4l-7 4Zm13-8 6-3v4l-6 3Z" fill="#fff3c1"/>
+  <path d="m13 51 9 1v5l-9-1Z" fill="#f39f99"/>
+  <path d="m15 65 105 13 24-14" stroke="#102736" stroke-width="3" stroke-linecap="round"/>
+  <ellipse cx="36" cy="66" rx="12" ry="15" fill="#091623"/>
+  <ellipse cx="33" cy="66" rx="10" ry="14" fill="#293c4e" stroke="#516777" stroke-width="1.5"/>
+  <ellipse cx="33" cy="66" rx="5.5" ry="8" fill="#c4dce4"/>
+  <ellipse cx="33" cy="66" rx="2" ry="3.5" fill="#607d90"/>
+  <ellipse cx="104" cy="75" rx="12" ry="15" fill="#091623"/>
+  <ellipse cx="101" cy="75" rx="10" ry="14" fill="#293c4e" stroke="#516777" stroke-width="1.5"/>
+  <ellipse cx="101" cy="75" rx="5.5" ry="8" fill="#c4dce4"/>
+  <ellipse cx="101" cy="75" rx="2" ry="3.5" fill="#607d90"/>
+  <path class="vehicle-body vehicle-edge" d="m91 43 9 2-1 5-9-2Z" stroke-width="1"/>
+  {% if kind == 'XL' %}<path d="m53 12 45 6m-39-9 40 5" stroke="#f8e7c3" stroke-width="3" stroke-linecap="round"/>{% endif %}
   {% endif %}
+  </g>
+  <g class="vehicle-flat-art" stroke-linecap="round" stroke-linejoin="round">
+    {% if kind == 'MOTO' %}
+    <circle cx="36" cy="68" r="17" fill="#203346" stroke="var(--vehicle-body)" stroke-width="4"/>
+    <circle cx="124" cy="68" r="17" fill="#203346" stroke="var(--vehicle-body)" stroke-width="4"/>
+    <path d="m36 68 24-29 28 29H36Zm52 0 20-31 16 31m-23-46h9l9 21" stroke="var(--vehicle-body)" stroke-width="5"/>
+    <path d="m56 37 25-6 19 10-14 13H65Z" fill="var(--vehicle-body)"/>
+    <path d="M48 31h29" stroke="#c5d8e6" stroke-width="6"/>
+    {% else %}
+    <path d="m14 52 18-9 18-22h51l24 23 19 8 3 17H12Z" fill="var(--vehicle-body)"/>
+    <path d="m42 43 12-16h21v16Zm40 0V27h16l17 16Z" fill="#203346"/>
+    <path d="M78 48v15m10-12h8m-41 0h8" stroke="#203346" stroke-width="2"/>
+    <path d="M15 55h14m105 0h9" stroke="#fff5d5" stroke-width="4"/>
+    <circle cx="39" cy="69" r="13" fill="#203346" stroke="var(--vehicle-body)" stroke-width="3"/>
+    <circle cx="121" cy="69" r="13" fill="#203346" stroke="var(--vehicle-body)" stroke-width="3"/>
+    <circle cx="39" cy="69" r="5" fill="#c5d8e6"/><circle cx="121" cy="69" r="5" fill="#c5d8e6"/>
+    {% if kind == 'XL' %}<path d="M49 16h53" stroke="var(--vehicle-body)" stroke-width="3"/>{% endif %}
+    {% endif %}
+  </g>
 </svg>

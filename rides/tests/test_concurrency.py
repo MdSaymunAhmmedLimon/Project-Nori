@@ -10,12 +10,32 @@ from django.test import TransactionTestCase, skipUnlessDBFeature
 from django.utils import timezone
 from rest_framework.exceptions import NotFound
 
-from rides.models import Ride, RideOffer, ScheduledRide
-from rides.services import Conflict, accept_offer, cancel_scheduled_ride, create_quote, dispatch_scheduled_ride, request_ride
+from rides.models import Ride, RideMessage, RideOffer, SavedPlace, ScheduledRide
+from rides.services import Conflict, accept_offer, cancel_scheduled_ride, create_quote, create_saved_place, dispatch_scheduled_ride, request_ride, send_ride_message
 from rides.tests.test_workflow import make_driver
 
 
 class PostgreSQLConcurrencyTests(TransactionTestCase):
+    @skipUnlessDBFeature("has_select_for_update")
+    def test_simultaneous_saved_place_creates_store_one_label(self):
+        results = self.run_race([
+            lambda: create_saved_place(self.rider, label=" Home ", address="Dhaka", latitude=23, longitude=90),
+            lambda: create_saved_place(self.rider, label="HOME", address="Dhaka", latitude=23, longitude=90),
+        ])
+        self.assertCountEqual(results, ["accepted", "conflict"])
+        self.assertEqual(SavedPlace.objects.count(), 1)
+
+    @skipUnlessDBFeature("has_select_for_update")
+    def test_simultaneous_message_retries_store_and_notify_once(self):
+        from notifications.models import Notification
+
+        quote = create_quote(self.rider, self.route)
+        ride = Ride.objects.create(rider=self.rider, driver=self.driver, quote=quote, status="ACCEPTED", request_id=uuid.uuid4())
+        request_id = uuid.uuid4()
+        self.run_race([lambda: send_ride_message(self.rider, ride.pk, "At the entrance", request_id=request_id)] * 2)
+        self.assertEqual(RideMessage.objects.count(), 1)
+        self.assertEqual(Notification.objects.filter(user=self.driver, ride_id=ride.pk).count(), 1)
+
     def due_reservation(self):
         quote = create_quote(self.rider, self.route)
         return ScheduledRide.objects.create(

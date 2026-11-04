@@ -1,0 +1,132 @@
+/* Shared navigation, connection feedback, and bounded same-origin requests. */
+(() => {
+  'use strict';
+  const ui = window.NoriUI;
+  const toggle = document.getElementById('nav-toggle');
+  const nav = document.getElementById('site-nav');
+  const operationsNav = document.querySelector('.ops-nav');
+  function positionOperationsNav() {
+    const active = operationsNav?.querySelector('[aria-current="page"]');
+    if (active && operationsNav.scrollWidth > operationsNav.clientWidth) {
+      operationsNav.scrollTo({left:active.offsetLeft - (operationsNav.clientWidth - active.offsetWidth) / 2, behavior:'instant'});
+    }
+  }
+  positionOperationsNav();
+  matchMedia('(max-width: 760px)').addEventListener('change', positionOperationsNav);
+  // Native POST forms keep the submitter's name/value in the request. Disabling
+  // that button before navigation would silently drop staff action choices.
+  const submitting = new Map();
+  document.addEventListener('submit', event => {
+    const form = event.target;
+    if (event.defaultPrevented || !(form instanceof HTMLFormElement) || form.method.toLowerCase() !== 'post' || form.target === '_blank') return;
+    if (submitting.has(form)) { event.preventDefault(); return; }
+    const button = event.submitter;
+    submitting.set(form, button ? {button, busy:button.getAttribute('aria-busy'), disabled:button.getAttribute('aria-disabled')} : {});
+    form.dataset.submitting = 'true';
+    button?.setAttribute('aria-busy', 'true');
+    button?.setAttribute('aria-disabled', 'true');
+  });
+  window.addEventListener('pageshow', () => {
+    for (const [form, {button, busy, disabled}] of submitting) {
+      delete form.dataset.submitting;
+      if (button) {
+        for (const [name, value] of [['aria-busy', busy], ['aria-disabled', disabled]]) {
+          if (value === null) button.removeAttribute(name); else button.setAttribute(name, value);
+        }
+      }
+    }
+    submitting.clear();
+  });
+  function closeNavigation() {
+    if (nav?.classList.contains('open')) ui.change(nav, () => nav.classList.remove('open'), 'visibility');
+    toggle?.setAttribute('aria-expanded', 'false');
+  }
+  toggle?.addEventListener('click', () => {
+    const open = ui.change(nav, () => nav.classList.toggle('open'), 'visibility');
+    toggle.setAttribute('aria-expanded', String(open));
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && nav?.classList.contains('open')) {
+      closeNavigation(); toggle.focus();
+    }
+  });
+  document.addEventListener('click', event => {
+    if (!nav?.contains(event.target) && !toggle?.contains(event.target)) closeNavigation();
+  });
+  nav?.addEventListener('click', event => { if (event.target.closest('a')) closeNavigation(); });
+  document.addEventListener('focusin', event => {
+    if (!nav?.contains(event.target) && event.target !== toggle) closeNavigation();
+  });
+  matchMedia('(min-width: 801px)').addEventListener('change', closeNavigation);
+  if (nav) {
+    const active = [...nav.querySelectorAll('a')].find(link => {
+      const path = new URL(link.href).pathname;
+      return path === location.pathname || (path !== '/' && location.pathname.startsWith(path));
+    });
+    active?.setAttribute('aria-current', 'page');
+  }
+
+  let connectionTimer;
+  function connectionChanged() {
+    const offline = !navigator.onLine;
+    const banner = document.getElementById('connectivity-banner');
+    const message = document.getElementById('connectivity-message');
+    document.documentElement.dataset.connectivity = offline ? 'offline' : 'online';
+    clearTimeout(connectionTimer);
+    if (!banner || !message) return;
+    ui.hide(banner, false);
+    ui.text(message, offline
+      ? "You're offline. Live trip details may be out of date. Reconnect before booking or paying."
+      : "You're back online. Check your trip status before trying again.");
+    if (!offline) connectionTimer = setTimeout(() => { ui.hide(banner, true); }, 6000);
+  }
+  window.addEventListener('offline', connectionChanged);
+  window.addEventListener('online', connectionChanged);
+  if (!navigator.onLine) connectionChanged();
+
+  // Never retry writes automatically: a lost response can still mean that a
+  // booking or payment succeeded. Keep the customer's existing form intact.
+  window.NoriHTTP = {
+    async request(url, {signal, timeout = 20000, ...options} = {}) {
+      const controller = new AbortController();
+      const mutation = !['GET', 'HEAD'].includes((options.method || 'GET').toUpperCase());
+      const next = mutation ? 'Check your trip or payment status before trying again.' : 'Please try again.';
+      let timedOut = false;
+      const abort = () => controller.abort();
+      if (signal?.aborted) abort();
+      else signal?.addEventListener('abort', abort, {once:true});
+      const timer = setTimeout(() => { timedOut = true; controller.abort(); }, timeout);
+      try {
+        const response = await fetch(url, {...options, signal:controller.signal});
+        const body = await response.text();
+        let result = null;
+        try { result = body ? JSON.parse(body) : null; } catch (_) {
+          if (response.ok) throw new Error(`The service returned an unexpected response. ${next}`);
+        }
+        return {response, result};
+      } catch (error) {
+        if (signal?.aborted) throw error;
+        if (timedOut) throw new Error(`The connection took too long. ${next}`);
+        if (error instanceof TypeError) throw new Error(`${navigator.onLine ? 'Unable to reach Nori.' : "You're offline. Reconnect to continue."} ${next}`);
+        throw error;
+      } finally {
+        clearTimeout(timer);
+        signal?.removeEventListener('abort', abort);
+      }
+    },
+    errorMessage(response) {
+      if (response.status === 429) {
+        const seconds = Number(response.headers.get('Retry-After'));
+        return seconds > 0 && seconds <= 3600
+          ? `Too many requests. Please try again in ${Math.ceil(seconds)} seconds.`
+          : 'Too many requests. Please wait a moment and try again.';
+      }
+      if (response.status >= 500) {
+        const reference = response.headers.get('X-Request-ID') || '';
+        return 'Nori is temporarily unavailable. If you were booking or paying, check your trip status before trying again.'
+          + (/^[a-f0-9]{32}$/.test(reference) ? ` Support reference: ${reference}.` : '');
+      }
+      return '';
+    },
+  };
+})();

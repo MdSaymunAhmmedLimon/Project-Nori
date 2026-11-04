@@ -4,7 +4,25 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#113e36">
+  <meta name="theme-color" content="#0c1421">
+  <script>
+    (() => {
+      let chosen = 'cinematic';
+      try { const saved = localStorage.getItem('nori-motion'); if (['cinematic', 'flat', 'calm', 'off'].includes(saved)) chosen = saved; } catch (_) {}
+      document.documentElement.dataset.appearance = chosen === 'cinematic' ? '3d' : '2d';
+      document.documentElement.dataset.motion = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'off' : chosen;
+    })();
+    // Register before the first render, including restores from the Back cache.
+    for (const type of ['pageswap', 'pagereveal']) window.addEventListener(type, event => {
+      // Cancellation is expected when the device preference or page opt-in changes.
+      event.viewTransition?.ready.catch(() => {});
+      if (document.documentElement.dataset.motion === 'off' || matchMedia('(prefers-reduced-motion: reduce)').matches) event.viewTransition?.skipTransition();
+    });
+  </script>
+  <style>
+    @view-transition { navigation: auto; }
+    @media (prefers-reduced-motion: reduce) { @view-transition { navigation: none; } }
+  </style>
   <meta name="description" content="Nori connects riders and drivers for everyday city journeys.">
   <meta property="og:title" content="{% block og_title %}Nori · A better way to go{% endblock %}">
   <meta property="og:description" content="{% block og_description %}Nori connects riders and drivers for everyday city journeys.{% endblock %}">
@@ -13,10 +31,23 @@
   <meta name="robots" content="{% block robots %}index, follow{% endblock %}">
   <title>{% block title %}Nori · A better way to go{% endblock %}</title>
   <link rel="icon" href="{% static 'webapp/mark.svg' %}" type="image/svg+xml">
+  <link rel="preload" href="{% static 'webapp/fonts/manrope-latin.woff2' %}" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="{% static 'webapp/fonts/syne-latin.woff2' %}" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="{% static 'webapp/fonts.css' %}">
   <link rel="stylesheet" href="{% static 'webapp/style.css' %}">
   <link rel="stylesheet" href="{% static 'webapp/professional.css' %}">
   <link rel="stylesheet" href="{% static 'webapp/experience.css' %}">
   {% block head %}{% endblock %}
+  <link rel="stylesheet" href="{% static 'webapp/cinema.css' %}">
+  <link rel="stylesheet" href="{% static 'webapp/motion.css' %}">
+  <link rel="stylesheet" href="{% static 'webapp/refinement.css' %}">
+  <link rel="stylesheet" href="{% static 'webapp/typography.css' %}">
+  <link rel="stylesheet" href="{% static 'webapp/depth.css' %}">
+  <link rel="stylesheet" href="{% static 'webapp/flat.css' %}">
+  <link rel="stylesheet" href="{% static 'webapp/delight.css' %}">
+  <link rel="stylesheet" href="{% static 'webapp/effects.css' %}">
+  <link rel="stylesheet" href="{% static 'webapp/sound.css' %}">
+  <link rel="stylesheet" href="{% static 'webapp/journey.css' %}">
 </head>
 <body class="{% block body_class %}{% endblock %}">
   <a class="skip-link" href="#main">Skip to content</a>
@@ -26,6 +57,8 @@
       {% if user.is_authenticated %}
         <a href="{% url workspace_home %}"{% if request.resolver_match.url_name == 'dashboard' %} aria-current="page"{% endif %}>My dashboard</a>
         <a href="{% url 'webapp:positions' %}">{% if workspace_access.positions %}Positions &amp; access{% else %}My invitations{% endif %}</a>
+        <a href="{% url 'supportdesk:home' %}">Help &amp; support</a>
+        {% if user.role == 'RIDER' %}<a href="{% url 'webapp:coupon-wallet' %}">Coupons</a>{% endif %}
         <form method="post" action="{% url 'webapp:logout' %}" class="inline-form">{% csrf_token %}<button class="text-button" type="submit">Log out</button></form>
       {% else %}
         <a href="{% url 'webapp:register' %}?role=driver" class="driver-link">Become a driver <span aria-hidden="true">↗</span></a>
@@ -34,27 +67,23 @@
       {% endif %}
     </nav>
     {% if user.is_authenticated %}<a class="header-notifications" id="notification-bell" href="{% url 'webapp:notification-center' %}" aria-label="Notifications, {{ notification_unread }} unread">{% include 'webapp/icon.html' with name='notifications' %}<span data-unread-badge {% if not notification_unread %}hidden{% endif %}>{{ notification_unread }}</span></a>{% endif %}
+    <button type="button" id="sound-toggle" class="sound-toggle" aria-label="Sound effects" aria-pressed="true" title="Mute sound effects" data-sound-ignore disabled>{% include 'webapp/icon.html' with name='sound' %}</button>
+    <select id="motion-mode" class="motion-mode" aria-label="Appearance" title="Choose 3D or 2D icons and transitions" disabled>
+      <option value="cinematic">3D</option>
+      <option value="flat">2D</option>
+      <option value="calm">Calm</option>
+      <option value="off">Off</option>
+    </select>
     <button class="nav-toggle" id="nav-toggle" aria-label="Toggle navigation" aria-expanded="false" aria-controls="site-nav">{% include 'webapp/icon.html' with name='menu' %}</button>
   </header>
-  <main id="main">{% block content %}{% endblock %}</main>
+  <div id="connectivity-banner" class="connectivity-banner" role="status" aria-live="polite" hidden><span class="status-dot" aria-hidden="true"></span><span id="connectivity-message"></span></div>
+  <main id="main" tabindex="-1">{% block content %}{% endblock %}</main>
   {% include 'webapp/developer_credit.html' %}
-  <script>
-    (() => {
-      const toggle = document.getElementById('nav-toggle');
-      const nav = document.getElementById('site-nav');
-      function closeNavigation() { nav.classList.remove('open'); toggle.setAttribute('aria-expanded', 'false'); }
-      toggle.addEventListener('click', () => {
-        const open = nav.classList.toggle('open');
-        toggle.setAttribute('aria-expanded', String(open));
-      });
-      document.addEventListener('keydown', event => {
-        if (event.key === 'Escape' && nav.classList.contains('open')) { closeNavigation(); toggle.focus(); }
-      });
-      document.addEventListener('click', event => {
-        if (!nav.contains(event.target) && !toggle.contains(event.target)) closeNavigation();
-      });
-    })();
-  </script>
+  <script src="{% static 'webapp/sound.js' %}" defer></script>
+  <script src="{% static 'webapp/cinema.js' %}" defer></script>
+  <script src="{% static 'webapp/transitions.js' %}" defer></script>
+  <script src="{% static 'webapp/effects.js' %}" defer></script>
+  <script src="{% static 'webapp/shell.js' %}" defer></script>
   {% block scripts %}{% endblock %}
   {% if user.is_authenticated %}<script src="{% static 'webapp/notifications.js' %}" defer></script>{% endif %}
 </body>

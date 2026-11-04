@@ -1,0 +1,24 @@
+{% extends 'webapp/base.html' %}
+{% block title %}Coupon wallet · Nori{% endblock %}
+{% block content %}
+<section class="wrap coupon-page">
+  <a class="plain-link" href="{% url 'webapp:dashboard' %}">← Back to your dashboard</a>
+  <div class="coupon-hero"><div><div class="eyebrow">SMALL CODE. BIG POSSIBILITIES.</div><h1>Your next ride.<br><em>A little less.</em></h1><p>Discover offers, save your codes, and see your savings before you book.</p></div><div class="coupon-orbit" aria-hidden="true"><span>n.</span><i></i><i></i></div></div>
+  {% for message in messages %}<p class="ops-notice" role="status">{{ message }}</p>{% endfor %}
+  <form method="post" class="panel coupon-claim">{% csrf_token %}<div><h2>Have a code?</h2><p class="muted">Save it here for your next journey.</p></div><div>{{ form.code.label_tag }}{{ form.code }}{{ form.code.errors }}</div><button class="button" type="submit">Save coupon ↗</button></form>
+  <div class="section-heading"><h2>Your offers</h2><span class="muted">{{ page_obj.paginator.count }} offer{{ page_obj.paginator.count|pluralize }}</span></div>
+  <div class="coupon-grid">
+    {% for coupon in coupons %}
+    <article class="coupon-card {% if not coupon.available %}coupon-unavailable{% endif %}">
+      <div class="coupon-card-top"><span class="eyebrow">{% if coupon.redeemed %}REDEEMED{% elif coupon.saved %}IN YOUR WALLET{% else %}DISCOVER{% endif %}</span><span aria-hidden="true">✦</span></div>
+      <h3>{% if coupon.discount_percent %}{{ coupon.discount_percent|floatformat:'-2' }}%{% else %}{{ coupon.currency }} {{ coupon.discount_flat|floatformat:'-2' }}{% endif %} <span>off your ride</span></h3>
+      <p>{{ coupon.description|default:'Make your next move with a little extra saving.' }}</p>
+      <ul class="coupon-terms"><li>Minimum fare {{ coupon.currency }} {{ coupon.min_fare }}</li>{% if coupon.max_discount %}<li>Save up to {{ coupon.currency }} {{ coupon.max_discount }}</li>{% endif %}{% if coupon.first_ride_only %}<li>Before your first completed ride</li>{% endif %}{% if coupon.expires_at %}<li>Expires {{ coupon.expires_at|date:'M j, Y H:i T' }}</li>{% endif %}<li>One use per rider · one coupon per booking</li></ul>
+      <div class="coupon-code-row"><code>{{ coupon.code }}</code>{% if coupon.available %}<a class="button small" href="{% url 'webapp:dashboard' %}?coupon={{ coupon.code|urlencode }}">Use coupon ↗</a>{% else %}<span class="muted">{{ coupon.reason }}</span>{% endif %}</div>
+    </article>
+    {% empty %}<div class="panel empty-state"><h3>Your next offer starts here.</h3><p>No campaigns are available right now. If you receive a code, save it above.</p><a class="button secondary" href="{% url 'webapp:dashboard' %}">Plan a ride</a></div>{% endfor %}
+  </div>
+  <p class="form-hint">Saving a coupon does not reserve a redemption. Eligibility is checked when booking. A confirmed booking uses your coupon, including if later cancelled. Cancellation fees are separate.</p>
+  {% include 'webapp/coupon_pagination.html' %}
+</section>
+{% endblock %}

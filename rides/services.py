@@ -7,8 +7,9 @@ from decimal import Decimal
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
-from django.db import transaction
-from django.db.models import F, Q
+from django.db import IntegrityError, transaction
+from django.db.models import Q
+from django.db.models.functions import Lower, Trim
 from django.utils import timezone
 from rest_framework.exceptions import APIException, NotFound, PermissionDenied, ValidationError
 
@@ -16,10 +17,12 @@ from drivers.models import DriverProfile
 from notifications.services import notify, publish
 
 from .geo import distance_km, money
+from .fares import fare_summary
+from .preferences import booking_preferences
 from .routing import RoutingUnavailable, get_pickup_distances, get_road_route
 from .models import (
     ACTIVE_STATUSES, ASSIGNED_STATUSES, CarpoolPassenger, CarpoolRide,
-    PromoCode, PromoUsage,
+    PromoCode,
     Rating, Ride, RideEvent, RideMessage, RideOffer, RideQuote, RideStop, RideTip,
     SavedPlace, ScheduledRide, SOSAlert, SurgePricingRule, TripShareToken,
 )
@@ -143,9 +146,12 @@ def request_ride(user, *, quote_id, request_id, payment_method, promo_code="", r
     get_user_model().objects.select_for_update().get(pk=user.pk)
     existing = Ride.objects.filter(rider=user, request_id=request_id).first()
     if existing:
-        if existing.quote_id != quote_id or existing.payment_method != payment_method:
+        if (existing.quote_id != quote_id or existing.payment_method != payment_method
+                or fare_summary(existing)["coupon_code"] != promo_code.strip().upper()
+                or (ride_preferences is not None and booking_preferences(user, ride_preferences) != booking_preferences(user, existing.ride_preferences))):
             raise Conflict("This request ID has already been used for different ride details.")
         return existing, False
+    prefs = booking_preferences(user, ride_preferences)
     expire_searches(user)
     if Ride.objects.filter(rider=user, status__in=ACTIVE_STATUSES).exists():
         raise Conflict("You already have an active ride.")
@@ -170,14 +176,8 @@ def request_ride(user, *, quote_id, request_id, payment_method, promo_code="", r
         raise Conflict("This quote has already been used. Get a new estimate.")
 
     from payments.demo import attach_prepayment, prepay_quote
-    from payments.models import DEMO_METHODS
-    if payment_method in DEMO_METHODS and promo_code:
-        raise ValidationError({"promo_code": "Promo codes are not available for demo prepayments."})
-    prepayment = prepay_quote(user, quote, payment_method, demo_channel=demo_channel,
-        demo_outcome=demo_outcome, reuse=bool(_scheduled_id))
     pin = generate_verification_pin()
     carbon = calculate_carbon_emissions(quote.distance_km)
-    prefs = ride_preferences if isinstance(ride_preferences, dict) else {}
 
     ride = Ride.objects.create(
         rider=user,
@@ -188,11 +188,18 @@ def request_ride(user, *, quote_id, request_id, payment_method, promo_code="", r
         carbon_emissions_kg=carbon,
         ride_preferences=prefs,
     )
+    if _scheduled_id:
+        usage = getattr(reservation, "promo_usage", None)
+        if usage:
+            usage.ride = ride
+            usage.save(update_fields=["ride"])
+            ride.promo_usage = usage
+    elif promo_code:
+        from .coupons import redeem
+        redeem(user, ride, promo_code)
+    prepayment = prepay_quote(user, quote, payment_method, demo_channel=demo_channel,
+        demo_outcome=demo_outcome, reuse=bool(_scheduled_id), amount=Decimal(fare_summary(ride)["total_fare"]))
     attach_prepayment(ride, prepayment)
-    # Apply promo code if provided
-    if promo_code:
-        promo, discounted_fare, discount_amount = validate_promo(user, promo_code, quote.fare)
-        apply_promo_to_ride(ride, promo, discount_amount)
     RideEvent.objects.create(ride=ride, status=Ride.Status.REQUESTED)
     record_status(ride, Ride.Status.SEARCHING)
     dispatch_ride(ride.pk)
@@ -410,9 +417,12 @@ def transition_ride(user, ride_id, action, reason="", expected_cancellation_fee=
     record_status(ride, target)
     if target == Ride.Status.COMPLETED:
         from payments.models import Payment
+        totals = fare_summary(ride)
+        free = Decimal(totals["total_fare"]) == 0
         Payment.objects.get_or_create(ride=ride, defaults={
-            "amount": ride.quote.fare, "platform_fee": ride.quote.platform_fee,
+            "amount": totals["total_fare"], "platform_fee": totals["platform_fee"],
             "currency": ride.quote.currency, "method": ride.payment_method,
+            "status": "PAID" if free else "PENDING", "paid_at": timezone.now() if free else None,
         })
         # Check referral reward on rider's first completed ride
         from accounts.models import Referral
@@ -429,6 +439,8 @@ def transition_ride(user, ride_id, action, reason="", expected_cancellation_fee=
                     discount_flat=ref.reward_amount,
                     max_uses=1,
                     is_active=True,
+                    eligible_rider=ref.referrer,
+                    currency=ride.quote.currency,
                 )
                 notify(ref.referrer_id, f"Your referral reward of {ref.reward_amount} is ready! Promo code: {ref_promo_code}")
     return ride
@@ -451,33 +463,10 @@ def rate_ride(user, ride_id, *, score, comment="", feedback_tags=None):
     )
 
 
-def validate_promo(user, code, fare):
+def validate_promo(user, code, fare, *, currency=None):
     """Validate a promo code and return (promo, discounted_fare, discount_amount)."""
-    require_role(user, "RIDER")
-    promo = PromoCode.objects.filter(code=code.strip().upper(), is_active=True).first()
-    if not promo:
-        raise ValidationError({"promo_code": "Invalid or inactive promo code."})
-    if promo.expires_at and promo.expires_at <= timezone.now():
-        raise ValidationError({"promo_code": "This promo code has expired."})
-    if promo.max_uses is not None and promo.uses >= promo.max_uses:
-        raise ValidationError({"promo_code": "This promo code has reached its usage limit."})
-    if PromoUsage.objects.filter(promo=promo, rider=user).exists():
-        raise ValidationError({"promo_code": "You have already used this promo code."})
-    fare = Decimal(str(fare))
-    if fare < promo.min_fare:
-        raise ValidationError({"promo_code": f"Minimum fare of {promo.min_fare} required for this promo."})
-    if promo.discount_percent:
-        discount = money(fare * promo.discount_percent / 100)
-    else:
-        discount = money(min(promo.discount_flat, fare))
-    discounted_fare = money(fare - discount)
-    return promo, discounted_fare, discount
-
-
-def apply_promo_to_ride(ride, promo, discount_amount):
-    """Atomically record promo usage. Called inside request_ride transaction."""
-    PromoCode.objects.filter(pk=promo.pk).update(uses=F("uses") + 1)
-    PromoUsage.objects.create(promo=promo, rider=ride.rider, ride=ride, discount_applied=discount_amount)
+    from .coupons import validate_code
+    return validate_code(user, code, fare, currency=currency)
 
 
 def raise_sos(user, ride_id, message=""):
@@ -549,7 +538,7 @@ def validate_scheduled_time(scheduled_for):
 
 
 @transaction.atomic
-def schedule_ride(user, *, quote_id, payment_method, scheduled_for, demo_channel="", demo_outcome=""):
+def schedule_ride(user, *, quote_id, payment_method, scheduled_for, promo_code="", ride_preferences=None, demo_channel="", demo_outcome=""):
     """Reserve a fresh quote; its agreed fare survives expiry at dispatch."""
     require_role(user, "RIDER")
     get_user_model().objects.select_for_update().get(pk=user.pk)
@@ -563,16 +552,25 @@ def schedule_ride(user, *, quote_id, payment_method, scheduled_for, demo_channel
         raise Conflict("This quote has already been used. Get a new estimate.")
     existing = ScheduledRide.objects.filter(quote=quote, cancelled_at__isnull=True, ride__isnull=True).first()
     if existing:
-        if existing.scheduled_for == scheduled_for and existing.payment_method == payment_method:
+        if (existing.scheduled_for == scheduled_for and existing.payment_method == payment_method
+                and fare_summary(existing)["coupon_code"] == promo_code.strip().upper()
+                and (ride_preferences is None or booking_preferences(user, ride_preferences) == booking_preferences(user, existing.ride_preferences))):
             return existing
         raise Conflict("This quote already has a reservation. Edit it in My trips.")
+    prefs = booking_preferences(user, ride_preferences)
     if quote.expires_at <= timezone.now():
         raise ValidationError({"quote_id": "This quote has expired. Get a new estimate."})
     from payments.demo import prepay_quote
-    prepay_quote(user, quote, payment_method, demo_channel=demo_channel, demo_outcome=demo_outcome)
-    return ScheduledRide.objects.create(
-        rider=user, quote=quote, payment_method=payment_method, scheduled_for=scheduled_for
+    reservation = ScheduledRide.objects.create(
+        rider=user, quote=quote, payment_method=payment_method, scheduled_for=scheduled_for,
+        ride_preferences=prefs,
     )
+    if promo_code:
+        from .coupons import redeem
+        redeem(user, reservation, promo_code)
+    prepay_quote(user, quote, payment_method, demo_channel=demo_channel, demo_outcome=demo_outcome,
+        amount=Decimal(fare_summary(reservation)["total_fare"]))
+    return reservation
 
 
 @transaction.atomic
@@ -624,7 +622,8 @@ def dispatch_scheduled_ride(scheduled_id):
         return None
     ride, _ = request_ride(
         user, quote_id=sr.quote_id, request_id=sr.pk,
-        payment_method=sr.payment_method, _scheduled_id=sr.pk,
+        payment_method=sr.payment_method, ride_preferences=sr.ride_preferences, _scheduled_id=sr.pk,
+        promo_code=fare_summary(sr)["coupon_code"],
     )
     sr.ride = ride
     sr.save(update_fields=["ride"])
@@ -781,19 +780,25 @@ def tip_ride(user, ride_id, amount):
 
 
 @transaction.atomic
-def send_ride_message(user, ride_id, content):
+def send_ride_message(user, ride_id, content, request_id=None):
     """Send an in-app message between rider and driver during an active ride."""
     ride = Ride.objects.select_for_update().filter(pk=ride_id).first()
     if not ride or user.pk not in {ride.rider_id, ride.driver_id}:
         raise NotFound("Ride not found.")
+    content = content.strip()
+    if request_id:
+        existing = RideMessage.objects.filter(ride=ride, sender=user, request_id=request_id).first()
+        if existing:
+            if existing.content != content:
+                raise Conflict("This message request was already used. Send the edited message as a new request.")
+            return existing
     if ride.status not in ASSIGNED_STATUSES or not ride.driver_id:
         raise Conflict("Messaging is available after a driver accepts and until the ride ends.")
 
-    content = content.strip()
     if not content:
         raise ValidationError({"content": "Message content cannot be blank."})
 
-    msg = RideMessage.objects.create(ride=ride, sender=user, content=content)
+    msg = RideMessage.objects.create(ride=ride, sender=user, content=content, request_id=request_id)
     recipient_id = ride.driver_id if user.pk == ride.rider_id else ride.rider_id
     if recipient_id:
         publish(recipient_id, "chat_message", ride_id=str(ride.pk), content=content, sender=user.username)
@@ -808,12 +813,18 @@ def create_saved_place(user, *, label, address, latitude, longitude):
     # Serialize label checks across creates and edits for this owner.
     get_user_model().objects.select_for_update().get(pk=user.pk)
     label = label.strip()
-    if SavedPlace.objects.filter(user=user, label__iexact=label).exists():
+    if SavedPlace.objects.filter(user=user).alias(normalized_label=Lower(Trim("label"))).filter(normalized_label=label.lower()).exists():
         raise Conflict(f"A saved place with label '{label}' already exists.")
-    return SavedPlace.objects.create(
-        user=user, label=label, address=address.strip(),
-        latitude=latitude, longitude=longitude,
-    )
+    try:
+        with transaction.atomic():
+            return SavedPlace.objects.create(
+                user=user, label=label, address=address.strip(),
+                latitude=latitude, longitude=longitude,
+            )
+    except IntegrityError:
+        if SavedPlace.objects.filter(user=user).alias(normalized_label=Lower(Trim("label"))).filter(normalized_label=label.lower()).exists():
+            raise Conflict(f"A saved place with label '{label}' already exists.")
+        raise
 
 
 @transaction.atomic
@@ -825,13 +836,19 @@ def update_saved_place(user, place_id, changes):
         raise NotFound("Saved place not found.")
     if "label" in changes:
         label = changes["label"].strip()
-        if SavedPlace.objects.filter(user=user, label__iexact=label).exclude(pk=place.pk).exists():
+        if SavedPlace.objects.filter(user=user).alias(normalized_label=Lower(Trim("label"))).filter(normalized_label=label.lower()).exclude(pk=place.pk).exists():
             raise Conflict(f"A saved place with label '{label}' already exists.")
     for field in ("label", "address", "latitude", "longitude"):
         if field in changes:
             value = changes[field]
             setattr(place, field, value.strip() if isinstance(value, str) else value)
-    place.save(update_fields=list(changes))
+    try:
+        with transaction.atomic():
+            place.save(update_fields=list(changes))
+    except IntegrityError:
+        if SavedPlace.objects.filter(user=user).alias(normalized_label=Lower(Trim("label"))).filter(normalized_label=place.label.lower()).exclude(pk=place.pk).exists():
+            raise Conflict(f"A saved place with label '{place.label}' already exists.")
+        raise
     return place
 
 

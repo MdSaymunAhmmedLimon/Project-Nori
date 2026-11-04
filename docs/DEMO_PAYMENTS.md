@@ -46,8 +46,8 @@ This local simulation is distinct from the provider's hosted sandbox.
 - Demo payments and their tips are excluded from real earnings, payout balances,
   rider spend totals, and operations revenue. Demo trips do not trigger referral
   payment rewards. Demo receipts are marked clearly.
-- Demo prepaid bookings do not support promo codes. Ordinary payment behavior
-  is preserved.
+- Demo prepaid bookings support coupons, including reservations. Only the net
+  fare is deducted or refunded. Failed payments roll back coupon redemption.
 - Scheduled dispatch still requires the existing polling/dispatcher mechanism.
   Neither payment nor advance booking guarantees driver availability.
 

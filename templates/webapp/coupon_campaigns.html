@@ -1,0 +1,18 @@
+{% extends 'webapp/base.html' %}
+{% block title %}Coupon campaigns · Nori{% endblock %}
+{% block content %}<section class="wrap coupon-page">
+  <div class="eyebrow">OPERATIONS / GROWTH</div><h1>Coupon campaigns</h1>
+  {% include 'webapp/operations_nav.html' %}
+  {% if error %}<p class="error-message" role="alert">{{ error }}</p>{% endif %}
+  {% if perms.rides.add_promocode %}<details class="panel campaign-create"><summary>Create a campaign <span aria-hidden="true">＋</span></summary>
+    <p class="muted">Set a percentage or a flat discount in {{ currency }}. Published terms are fixed; pause a campaign to stop new redemptions. Confirmed bookings keep their agreed savings.</p>
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="create">{{ form.non_field_errors }}<div class="campaign-fields">{% for field in form %}<div class="campaign-field {% if field.field.widget.input_type == 'checkbox' %}check-field{% endif %}">{{ field.label_tag }}{{ field }}{{ field.errors }}{% if field.help_text %}<small class="form-hint">{{ field.help_text }}</small>{% endif %}</div>{% endfor %}</div><button class="button" type="submit">Create campaign ↗</button></form>
+  </details>{% endif %}
+  <div class="coupon-grid">{% for campaign in page_obj %}<article class="coupon-card">
+    <div class="coupon-card-top"><code>{{ campaign.code }}</code><span class="pill {% if campaign.is_active %}success{% endif %}">{% if campaign.is_active %}Enabled{% else %}Paused{% endif %}</span></div>
+    <h2>{% if campaign.discount_percent %}{{ campaign.discount_percent|floatformat:'-2' }}%{% else %}{{ campaign.currency }} {{ campaign.discount_flat }}{% endif %} off</h2><p>{{ campaign.description }}</p>
+    <dl class="receipt-details"><div><dt>Redemptions</dt><dd>{{ campaign.uses }} / {{ campaign.max_uses|default_if_none:'Unlimited' }}</dd></div><div><dt>Visibility</dt><dd>{% if campaign.is_public %}Public{% else %}Code only{% endif %}</dd></div><div><dt>Minimum fare</dt><dd>{{ campaign.currency }} {{ campaign.min_fare }}</dd></div>{% if campaign.max_discount %}<div><dt>Savings cap</dt><dd>{{ campaign.currency }} {{ campaign.max_discount }}</dd></div>{% endif %}<div><dt>Starts</dt><dd>{{ campaign.starts_at|date:'M j, Y H:i T'|default:'Immediately' }}</dd></div><div><dt>Expires</dt><dd>{{ campaign.expires_at|date:'M j, Y H:i T'|default:'No expiry' }}</dd></div></dl>
+    {% if perms.rides.change_promocode %}<form method="post">{% csrf_token %}<input type="hidden" name="campaign" value="{{ campaign.pk }}"><input type="hidden" name="version" value="{{ campaign.version }}"><button class="button secondary small" name="action" value="{% if campaign.is_active %}pause{% else %}resume{% endif %}">{% if campaign.is_active %}Pause campaign{% else %}Resume campaign{% endif %}</button></form>{% endif %}
+  </article>{% empty %}<div class="panel empty-state">No coupon campaigns yet.</div>{% endfor %}</div>
+  {% include 'webapp/coupon_pagination.html' %}
+</section>{% endblock %}

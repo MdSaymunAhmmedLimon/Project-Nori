@@ -13,12 +13,96 @@ decimal strings with a separate currency. Latitude and longitude accept up to si
 decimal places. Do not send owner IDs, roles, prices, or privilege flags unless
 explicitly listed as writable for that endpoint.
 
+## Private driver documents
+
+`POST /api/drivers/documents/` accepts multipart `doc_type` and `file`.
+JPEG, PNG, WebP, and PDF filenames are accepted up to 3 MiB. Uploading the same
+type replaces its document and resets verification for review. File contents
+are stored in the database; responses never include binary data.
+
+The `file` field in upload/list responses is a protected download path:
+`GET /api/drivers/documents/{id}/file/`. Only the owning driver can use it
+(with a session or JWT); unrelated drivers receive 404. Review staff use the
+existing `/operations/documents/{id}/file/` route with document permissions.
+Downloads are attachments and cannot be publicly cached. There are no public
+media URLs. Uploads/listing use the existing `auth` rate limit of 30/minute.
+
+## Support requests
+
+These authenticated endpoints are scoped to the requester, for both riders and
+drivers. Staff queue access is a separate, permission-controlled browser workflow.
+All responses are private and uncached. The support API allows 30 requests per
+minute per user and uses the standard 20-row pagination.
+
+| Method | Path | Body / result |
+| --- | --- | --- |
+| GET | `/api/support/tickets/` | Own requests, newest update first; optional `status` and `page` |
+| POST | `/api/support/tickets/` | `request_id` (UUID), `subject` (1–120 chars), `category`, `description` (1–2000 chars), optional `ride_id`; 201 new or 200 identical retry |
+| GET | `/api/support/tickets/{uuid}/` | Own request metadata, original description, status and `version` |
+| GET | `/api/support/tickets/{uuid}/entries/` | Chronological public replies and activity; private notes and assignments are excluded from both results and counts |
+| POST | `/api/support/tickets/{uuid}/entries/` | `request_id` (UUID), `body` (1–2000 chars); 201 new or 200 identical retry, returning current ticket metadata |
+| POST | `/api/support/tickets/{uuid}/reopen/` | `expected_version` (integer), `body` explaining what still needs attention; 200 updated ticket |
+
+Categories: `TRIP`, `PAYMENT`, `ACCOUNT`, `OTHER`. Statuses: `OPEN`, `IN_REVIEW`,
+`WAITING`, `RESOLVED`. A customer reply to `WAITING` changes it to `IN_REVIEW`.
+Resolved requests reject new replies until explicitly reopened. Reopen requires
+the current version and returns the request to `OPEN`. Creating/reopening cannot
+exceed 10 unresolved requests for the same user.
+
+Trip IDs must belong to the requester as rider or assigned driver. Another user's
+request or trip returns 404. Unknown/protected input fields return 400. Reusing a
+request UUID with different content, stale reopening, or conflicting state returns
+409. Public staff replies send in-app notifications; API responses exclude private
+notes, staff identities and assignment information. See [support workflows](SUPPORT.md)
+for staff permissions and transaction behavior.
+
+## Ride preferences
+
+`GET /api/rides/preferences/` returns the authenticated rider's saved comfort
+defaults. `PUT` replaces those defaults using JSON booleans; omitted fields become
+`false`, so `{}` clears both. Reads do not create database records. Drivers receive
+403; unauthenticated callers receive 401. Responses are private and uncached.
+
+```json
+{"quiet_ride": true, "help_with_luggage": false}
+```
+
+Both `POST /api/rides/` and `POST /api/rides/schedule/` accept an optional
+`ride_preferences` object:
+
+```json
+{
+  "quiet_ride": true,
+  "help_with_luggage": false,
+  "pickup_note": "Meet me beside the main entrance"
+}
+```
+
+Omitting the object uses saved comfort defaults and an empty pickup note. An
+explicit object replaces defaults for this booking: omitted booleans become
+`false` and an omitted note becomes `""`. `{}` therefore opts out of all saved
+preferences for one trip. Unknown fields, null objects, non-boolean comfort
+values, and notes over 300 characters return 400. Notes are trimmed; they cannot
+be stored through the saved-defaults endpoint. Preferences do not affect fares.
+
+Bookings persist a snapshot. Rescheduling and dispatch retain it even if saved
+defaults change; old reservations with no preferences retain empty preferences.
+Retrying an existing request with different explicit preferences returns 409;
+omitting preferences on a retry preserves the existing snapshot.
+
+Ride responses include `ride_preferences` for the rider, and for the assigned
+driver while the ride is active. Other serializer contexts and the driver's
+completed/cancelled history receive `{}`. Offers, public trip sharing, CSV exports,
+calendar files, and notifications omit preferences. Riders retain their own
+notes in trip history. Reservation responses include their saved snapshot and
+are scoped to their owner. Pickup notes stay out of browser route drafts.
+
 ## Reservations
 
 | Method | Path | Body / result |
 | --- | --- | --- |
 | GET | `/api/rides/schedule/` | Own reservations, ordered by pickup time; `?pending=1` excludes cancelled/dispatched entries; `page` paginates |
-| POST | `/api/rides/schedule/` | `quote_id`, `scheduled_for` (ISO 8601 with offset), optional `payment_method` (`CASH` default); 201 reservation |
+| POST | `/api/rides/schedule/` | `quote_id`, `scheduled_for` (ISO 8601 with offset), optional `payment_method` (`CASH` default), `ride_preferences`; 201 reservation |
 | PATCH | `/api/rides/schedule/{uuid}/` | Required `scheduled_for` only; 200 updated reservation |
 | DELETE | `/api/rides/schedule/{uuid}/` | Cancel an undispatched reservation; 200 reservation with `cancelled_at` |
 | GET | `/api/rides/schedule/{uuid}/calendar/` | Authenticated owner's upcoming reservation as a private, uncached `text/calendar` attachment |
@@ -33,7 +117,10 @@ Creation requires a fresh, unused quote. Repeating identical booking details wit
 the same reserved quote returns that reservation; changing details on the same
 quote returns 409. Immediate ride requests cannot consume a reserved quote.
 The reservation's fare remains valid at scheduled dispatch even after quote expiry.
-Promotional codes are not supported on scheduled bookings.
+Both immediate and scheduled bookings accept `promo_code`. Coupon savings are
+reserved atomically at booking and survive coupon expiry or pausing at dispatch.
+Responses include `fare_summary` with original fare, discount, net fare, currency,
+platform fee, and the coupon code. See [coupon rules](COUPONS.md).
 
 `GET /api/rides/current/` processes at most one due reservation belonging to the
 current rider. Eligible driver offer polling and the existing dispatch worker
@@ -365,3 +452,10 @@ available from driver acceptance until the trip ends; completed/cancelled trips
 are read-only. Messages are limited to 500 characters. The recipient receives a
 `chat_message` websocket event, and the browser polls as a fallback. Nonparticipants
 receive 404, and sending before assignment or after the ride ends returns 409.
+
+Include a UUID `request_id` to make a send retry safe, for example
+`{"content":"I am at the entrance.","request_id":"ec0d03e4-8470-4fde-a45b-6db8544c716e"}`.
+Reuse that ID only when retrying the same message. A matching retry returns the
+original message without storing or notifying it again, including after the trip
+ends. Different content with the same ID returns 409. The field is optional for
+older clients; sends without it do not provide this retry guarantee.

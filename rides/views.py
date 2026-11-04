@@ -2,25 +2,28 @@ import csv
 from datetime import timedelta
 
 from django.conf import settings
+from django.contrib.auth import get_user_model
+from django.db import transaction
 from django.db.models import Avg, Count, F, Q, Sum
 from django.http import HttpResponse
 from django.utils import timezone
 from django.utils.cache import add_never_cache_headers
 from rest_framework import generics
-from rest_framework.exceptions import NotFound
+from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from . import services, support
 from .models import (
-    ACTIVE_STATUSES, CarpoolRide, FavouriteDriver, LostItem, Ride, RideOffer,
+    ACTIVE_STATUSES, CarpoolRide, FavouriteDriver, LostItem, Ride, RideOffer, RideQuote, RiderPreferences,
     SavedPlace, ScheduledRide, SOSAlert, TripShareToken,
 )
 from .reporting import filter_history
 from .queries import with_ride_details
+from .preferences import ComfortPreferencesSerializer, saved_preferences
 from .serializers import (
-    ActionSerializer, CarpoolCreateSerializer, CarpoolJoinSerializer,
+    ActionSerializer, CarpoolCreateSerializer, CarpoolJoinSerializer, CouponClaimSerializer,
     CarpoolPassengerSerializer, CarpoolRideSerializer, OfferSerializer,
     FavouriteDriverSerializer, LostItemInputSerializer, LostItemSerializer,
     PlaceItemSerializer, PromoValidateSerializer, QuoteInputSerializer,
@@ -35,6 +38,25 @@ from .serializers import (
 
 def own_rides(user):
     return Ride.objects.filter(Q(rider=user) | Q(driver=user))
+
+
+class RiderPreferencesView(APIView):
+    def get(self, request):
+        services.require_role(request.user, "RIDER")
+        response = Response(saved_preferences(request.user))
+        add_never_cache_headers(response)
+        return response
+
+    @transaction.atomic
+    def put(self, request):
+        services.require_role(request.user, "RIDER")
+        serializer = ComfortPreferencesSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        get_user_model().objects.select_for_update().get(pk=request.user.pk)
+        RiderPreferences.objects.update_or_create(rider=request.user, defaults=serializer.validated_data)
+        response = Response(serializer.validated_data)
+        add_never_cache_headers(response)
+        return response
 
 
 class PlaceSearchView(APIView):
@@ -83,7 +105,7 @@ class RideList(generics.ListAPIView):
         serializer = RequestRideSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         ride, created = services.request_ride(request.user, **serializer.validated_data)
-        return Response(RideSerializer(ride).data, status=201 if created else 200)
+        return Response(RideSerializer(ride, context={"request": request}).data, status=201 if created else 200)
 
 
 class RideExport(APIView):
@@ -140,7 +162,7 @@ class CurrentRide(APIView):
         ride = with_ride_details(own_rides(request.user)).filter(status__in=ACTIVE_STATUSES).first()
         if ride and ride.status == "SEARCHING":
             services.dispatch_ride(ride.pk)
-        return Response(RideSerializer(ride).data if ride else None)
+        return Response(RideSerializer(ride, context={"request": request}).data if ride else None)
 
 
 class RideDetail(generics.RetrieveAPIView):
@@ -158,7 +180,7 @@ class RideAction(APIView):
         serializer = ActionSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         ride = services.transition_ride(request.user, pk, **serializer.validated_data)
-        return Response(RideSerializer(ride).data)
+        return Response(RideSerializer(ride, context={"request": request}).data)
 
 
 class RateRide(APIView):
@@ -192,13 +214,13 @@ class Offers(generics.ListAPIView):
         return RideOffer.objects.filter(
             driver=self.request.user, rejected_at__isnull=True, expires_at__gt=timezone.now(),
             ride__status="SEARCHING",
-        ).select_related("ride__quote").prefetch_related("ride__quote__stops").order_by("distance_km", "pk")
+        ).select_related("ride__quote", "ride__promo_usage__promo").prefetch_related("ride__quote__stops").order_by("distance_km", "pk")
 
 
 class OfferAction(APIView):
     def post(self, request, pk, action):
         if action == "accept":
-            return Response(RideSerializer(services.accept_offer(request.user, pk)).data)
+            return Response(RideSerializer(services.accept_offer(request.user, pk), context={"request": request}).data)
         services.reject_offer(request.user, pk)
         return Response({"detail": "Offer rejected."})
 
@@ -235,7 +257,7 @@ class ScheduledRideList(generics.ListAPIView):
     serializer_class = ScheduledRideSerializer
 
     def get_queryset(self):
-        queryset = ScheduledRide.objects.filter(rider=self.request.user).select_related("quote").prefetch_related("quote__stops")
+        queryset = ScheduledRide.objects.filter(rider=self.request.user).select_related("quote", "promo_usage__promo").prefetch_related("quote__stops")
         if self.request.query_params.get("pending") == "1":
             queryset = queryset.filter(cancelled_at__isnull=True, ride__isnull=True)
         return queryset.order_by("scheduled_for", "pk")
@@ -275,18 +297,54 @@ class ScheduledRideCalendar(APIView):
 
 
 class ValidatePromo(APIView):
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "coupons"
+
     def post(self, request):
         s = PromoValidateSerializer(data=request.data)
         s.is_valid(raise_exception=True)
-        promo, discounted_fare, discount = services.validate_promo(
-            request.user, s.validated_data["code"], s.validated_data["fare"]
-        )
-        return Response({
+        currency = settings.RIDE_CURRENCY
+        fare = s.validated_data.get("fare")
+        if "quote_id" in s.validated_data:
+            quote = RideQuote.objects.filter(pk=s.validated_data["quote_id"], rider=request.user).first()
+            if not quote:
+                raise NotFound("Fare quote not found.")
+            if quote.expires_at <= timezone.now():
+                raise ValidationError({"quote_id": "This quote has expired. Get a new estimate."})
+            fare, currency = quote.fare, quote.currency
+        promo, discounted_fare, discount = services.validate_promo(request.user, s.validated_data["code"], fare, currency=currency)
+        response = Response({
             "code": promo.code,
             "description": promo.description,
             "discount_applied": str(discount),
             "discounted_fare": str(discounted_fare),
+            "currency": currency,
         })
+        add_never_cache_headers(response)
+        return response
+
+
+class CouponList(APIView):
+    def get(self, request):
+        from .coupons import coupon_data, visible_coupons
+        completed = Ride.objects.filter(rider=request.user, status="COMPLETED").exists()
+        response = Response([coupon_data(p, request.user, completed=completed) for p in visible_coupons(request.user)[:100]])
+        add_never_cache_headers(response)
+        return response
+
+
+class CouponClaim(APIView):
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "coupons"
+
+    def post(self, request):
+        from .coupons import claim
+        serializer = CouponClaimSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        promo = claim(request.user, serializer.validated_data["code"])
+        response = Response({"code": promo.code, "saved": True})
+        add_never_cache_headers(response)
+        return response
 
 
 class SOSView(APIView):
@@ -368,7 +426,7 @@ class RideMessagesView(APIView):
     def post(self, request, pk):
         serializer = RideMessageInputSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        msg = services.send_ride_message(request.user, pk, serializer.validated_data["content"])
+        msg = services.send_ride_message(request.user, pk, **serializer.validated_data)
         return Response(RideMessageSerializer(msg).data, status=201)
 
 

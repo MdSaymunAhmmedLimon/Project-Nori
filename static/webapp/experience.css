@@ -1,4 +1,18 @@
 /* Shared visual system and interactive journey workspace. */
+.booking-preferences { margin: 16px 0; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-soft); }
+.booking-preferences summary { cursor: pointer; font-weight: 650; }
+.booking-preferences summary > span { display: block; margin: 4px 0 0 16px; font-size: 11px; font-weight: 400; color: var(--muted); }
+.booking-preferences[open] summary { margin-bottom: 16px; }
+#booking-preferences-fields, #ride-defaults-fields { padding: 0; margin: 0; border: 0; min-width: 0; }
+#booking-preferences-fields .sr-only, #ride-defaults-fields .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.preference-option { display: flex; align-items: center; gap: 12px; margin: 10px 0; cursor: pointer; }
+.preference-option input[type="checkbox"] { width: 18px; height: 18px; min-height: 18px; padding: 0; flex: 0 0 18px; margin: 0; accent-color: var(--accent); }
+.preference-option strong, .preference-option small { display: block; }
+.preference-option small { margin-top: 3px; color: var(--muted); font-weight: 400; }
+.trip-preferences { margin: 14px 0; padding: 14px; border-left: 3px solid var(--accent); border-radius: 0 10px 10px 0; background: var(--surface-soft); overflow-wrap: anywhere; }
+.trip-preferences h3 { margin: 0 0 8px; font-size: 14px; }
+.trip-preferences p { margin: 6px 0; font-size: 13px; white-space: pre-wrap; }
+.trip-preferences ul { margin: 8px 0 0; padding-left: 18px; font-size: 12px; }
 :root {
   --paper: #f5f7f8;
   --ink: #203832;

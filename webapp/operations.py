@@ -11,7 +11,7 @@ from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Q
-from django.http import FileResponse, Http404
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
@@ -25,6 +25,7 @@ from drivers.review import approval_errors, audit, review_document, review_drive
 from drivers.services import process_payout
 from notifications.services import notify
 from rides.models import ACTIVE_STATUSES, LostItem, Ride, SOSAlert
+from rides.fares import fare_summary
 from rides.services import Conflict, resolve_sos
 from rides.support import update_lost_item
 
@@ -97,7 +98,7 @@ def listing(request, section):
         if query:
             rows = rows.filter(Q(username__icontains=query) | Q(email__icontains=query) | Q(phone_number__icontains=query))
     elif section == "rides":
-        rows = Ride.objects.select_related("rider", "driver", "quote").order_by("-created_at", "-pk")
+        rows = Ride.objects.select_related("rider", "driver", "quote", "payment", "promo_usage__promo").order_by("-created_at", "-pk")
         context.update(title="Ride activity", subtitle="Monitor trips, participants, fares, and ride status.", statuses=[("active", "Active rides"), *Ride.Status.choices])
         if selected == "active":
             rows = rows.filter(status__in=ACTIVE_STATUSES)
@@ -133,6 +134,9 @@ def listing(request, section):
         raise Http404
     context["selected_status"] = selected
     context["page"] = Paginator(rows, 20).get_page(request.GET.get("page"))
+    if section == "rides":
+        for ride in context["page"]:
+            ride.agreed_fare = fare_summary(ride)
     params = request.GET.copy()
     params.pop("page", None)
     context["page_query"] = params.urlencode()
@@ -181,10 +185,8 @@ def document_file(request, pk):
     if not (request.user.has_perm("drivers.view_driverdocument") or request.user.has_perm("drivers.change_driverdocument")):
         raise PermissionDenied
     document = get_object_or_404(DriverDocument, pk=pk)
-    try:
-        return FileResponse(document.file.open("rb"), as_attachment=True)
-    except (FileNotFoundError, OSError) as error:
-        raise Http404("The document file is unavailable. Ask the driver to upload it again.") from error
+    from drivers.documents import document_response
+    return document_response(document)
 
 
 @staff_page

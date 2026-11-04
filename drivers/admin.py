@@ -1,6 +1,8 @@
 from django.contrib import admin
 from django import forms
 from django.utils import timezone
+from django.urls import reverse
+from django.utils.html import format_html
 from rest_framework.exceptions import APIException
 
 from .models import DriverDocument, DriverProfile, PayoutRequest, Vehicle
@@ -63,13 +65,40 @@ class VehicleAdmin(admin.ModelAdmin):
 
 
 
+class PrivateDocumentInput(forms.FileInput):
+    """Replacement input; the protected current download is displayed separately."""
+
+
+class DriverDocumentAdminForm(forms.ModelForm):
+    class Meta:
+        model = DriverDocument
+        fields = "__all__"
+        widgets = {"file": PrivateDocumentInput}
+
+    def clean_file(self):
+        value = self.cleaned_data["file"]
+        if not getattr(value, "_committed", False):
+            from .documents import validate_document
+            validate_document(value)
+        return value
+
+
 @admin.register(DriverDocument)
 class DriverDocumentAdmin(admin.ModelAdmin):
+    form = DriverDocumentAdminForm
     list_display = ("driver", "doc_type", "review_status", "uploaded_at", "reviewed_at")
     list_filter = ("review_status", "doc_type")
     search_fields = ("driver__user__username",)
-    readonly_fields = ("uploaded_at",)
+    readonly_fields = ("uploaded_at", "download_file")
     actions = ["accept_documents", "reject_documents"]
+
+    @admin.display(description="Document")
+    def download_file(self, obj):
+        if not obj.pk:
+            return "Save the document to download it."
+        return format_html('<a href="{}">Download private document</a>', reverse(
+            "webapp:operations-document-file", kwargs={"pk": obj.pk},
+        ))
 
     @admin.action(description="Accept selected documents")
     def accept_documents(self, request, queryset):

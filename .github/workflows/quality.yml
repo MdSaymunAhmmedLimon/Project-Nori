@@ -1,0 +1,134 @@
+name: Project quality
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quality-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  sqlite:
+    name: Django / Python ${{ matrix.python }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.11', '3.12']
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+      - name: Install project environment
+        run: |
+          python -m venv .venv
+          .venv/bin/python -m pip install -r requirements.txt
+      - name: Django checks and migration drift
+        run: |
+          .venv/bin/python manage.py check --settings=ride_sharing_app.test_settings
+          .venv/bin/python manage.py makemigrations --check --dry-run --settings=ride_sharing_app.test_settings
+      - name: Full regression suite
+        run: .venv/bin/python manage.py test --settings=ride_sharing_app.test_settings --noinput
+      - name: Static asset build and JavaScript syntax
+        run: |
+          .venv/bin/python manage.py collectstatic --noinput --settings=ride_sharing_app.test_settings
+          for source in static/webapp/*.js; do node --check "$source"; done
+
+  postgres:
+    name: PostgreSQL / transactions and concurrency
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: nori_ci
+          POSTGRES_USER: nori_ci
+          POSTGRES_PASSWORD: isolated-ci-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U nori_ci -d nori_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      CI_POSTGRES_HOST: 127.0.0.1
+      CI_POSTGRES_USER: nori_ci
+      CI_POSTGRES_PASSWORD: isolated-ci-only
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+          cache: pip
+      - name: Install project environment
+        run: |
+          python -m venv .venv
+          .venv/bin/python -m pip install -r requirements.txt
+      - name: Full suite including database lock races
+        run: .venv/bin/python manage.py test --settings=ride_sharing_app.postgres_test_settings --noinput
+
+  browser:
+    name: Browser / customer and operations workflows
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+      - name: Install browser environment
+        run: |
+          python -m venv .venv
+          .venv/bin/python -m pip install -r requirements-dev.txt
+          .venv/bin/python -m playwright install --with-deps chromium
+      - name: Journey workspace
+        run: .venv/bin/python scripts/browser_experience_check.py
+      - name: Visual booking, profile photos, and mobile sheet
+        run: .venv/bin/python scripts/browser_visual_check.py
+      - name: Route recovery, map focus, and quick replies
+        run: .venv/bin/python scripts/browser_ease_check.py
+      - name: Pickup and comfort preferences
+        run: .venv/bin/python scripts/browser_preferences_check.py
+      - name: Support and operations
+        run: .venv/bin/python scripts/browser_support_check.py
+      - name: Coupons and cinematic experience
+        run: .venv/bin/python scripts/browser_coupons_check.py
+      - name: Navigation, recovery, and responsive layouts
+        run: .venv/bin/python scripts/browser_reliability_check.py
+      - name: Location edits, booking confirmation, and recovery regressions
+        run: .venv/bin/python scripts/browser_qc_regressions_check.py
+      - name: Interaction motion and accessibility
+        run: .venv/bin/python scripts/browser_motion_check.py
+      - name: Decorative lighting, route highlights, and touch controls
+        run: .venv/bin/python scripts/browser_effects_check.py
+      - name: Interaction sound and mute preferences
+        run: .venv/bin/python scripts/browser_sound_check.py
+      - name: Data tables and duplicate submission recovery
+        run: .venv/bin/python scripts/browser_refinement_check.py
+      - name: Save screenshots and diagnostic logs
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: browser-evidence
+          path: artifacts/
+          retention-days: 7

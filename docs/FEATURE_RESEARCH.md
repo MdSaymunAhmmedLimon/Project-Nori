@@ -50,8 +50,8 @@ production database was not accessed or changed during this review.
   the same dispatch service. There is no long-running process inside a function.
 - Undispatched reservations more than 15 minutes late are cancelled when next
   processed, with an in-app notification. No old ride launches on reconnect.
-- Scheduled bookings hide the immediate-ride promo control because scheduling
-  does not support applying those discounts.
+- Scheduled bookings now support coupons. Discounts are reserved at confirmation
+  and retained through dispatch; see [coupon rules](COUPONS.md).
 
 ## Operational limits and verification
 

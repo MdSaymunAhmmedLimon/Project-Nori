@@ -2,6 +2,11 @@
 from django.contrib.auth.backends import BaseBackend
 
 PERMISSIONS = {
+    "rides.view_promocode": "View coupon campaigns and redemption totals",
+    "rides.add_promocode": "Create coupon campaigns",
+    "rides.change_promocode": "Pause and resume coupon campaigns",
+    "supportdesk.view_ticket": "View the support request queue and private staff notes",
+    "supportdesk.change_ticket": "Assign, reply to and resolve support requests",
     "accounts.view_operations": "View operations and financial overview",
     "accounts.manage_positions": "Create categories, invite, approve and revoke positions",
     "accounts.view_user": "View users and their contact details",
@@ -21,6 +26,9 @@ PERMISSIONS = {
     "drivers.change_payoutrequest": "Process driver payout requests",
 }
 DEPENDENCIES = {
+    "rides.add_promocode": {"rides.view_promocode"},
+    "rides.change_promocode": {"rides.view_promocode"},
+    "supportdesk.change_ticket": {"supportdesk.view_ticket"},
     "accounts.change_user": {"accounts.view_user"},
     "accounts.cancel_operational_ride": {"rides.view_ride"},
     "rides.change_sosalert": {"rides.view_sosalert"},

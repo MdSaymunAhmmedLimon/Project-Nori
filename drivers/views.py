@@ -73,11 +73,8 @@ class DocumentsView(generics.ListCreateAPIView):
 
     permission_classes = [permissions.IsAuthenticated, IsDriver]
     serializer_class = DriverDocumentSerializer
-    parser_classes_override = None  # allows multipart uploads via DRF default parsers
-
-    def get_serializer_class(self):
-        from .serializers import DriverDocumentSerializer
-        return DriverDocumentSerializer
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "auth"
 
     def get_queryset(self):
         from .models import DriverDocument, DriverProfile
@@ -88,6 +85,17 @@ class DocumentsView(generics.ListCreateAPIView):
 
     def perform_create(self, serializer):
         serializer.save()
+
+
+class DocumentFileView(APIView):
+    permission_classes = [permissions.IsAuthenticated, IsDriver]
+
+    def get(self, request, pk):
+        from .documents import document_response
+        from .models import DriverDocument
+
+        document = get_object_or_404(DriverDocument, pk=pk, driver__user=request.user)
+        return document_response(document)
 
 
 

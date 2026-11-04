@@ -202,7 +202,11 @@ class SchedulingTests(APITestCase):
     def test_pending_filter_excludes_archived_reservations_and_other_users(self):
         for _ in range(21):
             ScheduledRide.objects.create(rider=self.rider, quote=self.quote, scheduled_for=self.pickup - timedelta(days=2), cancelled_at=timezone.now())
-        ScheduledRide.objects.create(rider=self.other, quote=self.quote, scheduled_for=self.pickup)
+        other_quote = RideQuote.objects.get(pk=self.quote.pk)
+        other_quote.pk = uuid.uuid4()
+        other_quote.rider = self.other
+        other_quote.save(force_insert=True)
+        ScheduledRide.objects.create(rider=self.other, quote=other_quote, scheduled_for=self.pickup)
         response = self.client.get(reverse("rides:schedule-list"), {"pending": "1"})
         self.assertEqual(response.data["count"], 1)
         self.assertEqual(response.data["results"][0]["id"], str(self.reservation.pk))

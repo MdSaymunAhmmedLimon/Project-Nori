@@ -1,0 +1,71 @@
+/* Nori's type signature: expressive Syne titles, precise Manrope interfaces. */
+:root {
+  --font-display: "Syne", "Manrope", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Manrope", "Segoe UI", system-ui, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Code", "SFMono-Regular", monospace;
+  font-family: var(--font-body);
+}
+body, .home-page { font-family: var(--font-body); font-weight: 400; font-kerning: normal; }
+button, input, select, textarea { font-family: var(--font-body); }
+h1, h2, h3, h4, dialog > h2 {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-kerning: normal;
+  letter-spacing: -.035em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.brand { font-family: var(--font-display); font-weight: 800; letter-spacing: -.065em; }
+.brand-mark { font-family: var(--font-display); font-weight: 800; }
+.home-page .hero h1 {
+  font-size: clamp(40px, 4.6vw, 68px);
+  font-weight: 800;
+  line-height: 1.08;
+  letter-spacing: -.055em;
+}
+.home-page .hero h1 em { font-family: inherit; font-style: normal; font-weight: inherit; }
+.hero-description { font-weight: 400; letter-spacing: -.015em; }
+.page-heading h1, .dashboard-page .page-heading h1, .coupon-hero h1, .support-hero h1,
+.auth-intro h1, .team-welcome h2 { font-weight: 750; letter-spacing: -.045em; line-height: 1.12; }
+.section-heading h2, .driver-banner h2, .home-confidence h2 { font-weight: 700; line-height: 1.18; }
+.panel h2, .auth-card h2, .journey-hub h2, .help-card h2 { font-weight: 700; letter-spacing: -.025em; }
+.trip-row h3, .service-card h3 { font-family: var(--font-display); font-weight: 700; letter-spacing: -.025em; }
+.eyebrow, .sidebar-section-label, .service-tag {
+  font-family: var(--font-body);
+  font-weight: 800;
+  letter-spacing: .15em;
+  line-height: 1.6;
+}
+.site-header nav, .workspace-nav, .ops-nav, .support-nav, .button, .plain-link, summary {
+  font-family: var(--font-body);
+  letter-spacing: -.015em;
+}
+.button, .ops-nav a, .support-nav a { font-weight: 700; }
+.form-hint, .muted, .heading-description { font-weight: 400; }
+.fare-amount, .metric strong, .stat-card .stat-value, .ops-amount,
+.carbon-stat .carbon-value, .weekly-card .weekly-value, .receipt-total strong {
+  font-family: var(--font-body);
+  font-weight: 800;
+  font-variant-numeric: lining-nums tabular-nums;
+  letter-spacing: -.045em;
+}
+.data-number, .trip-row .price, .receipt-details dd { font-variant-numeric: lining-nums tabular-nums; }
+.data-table .data-id, .reference code, .pin-display .pin-code { font-family: var(--font-mono); }
+.leaflet-container, .leaflet-popup-content { font-family: var(--font-body); }
+.error-symbol { font-family: var(--font-display); font-weight: 800; }
+@media (max-width: 700px) {
+  .home-page .hero h1 { font-size: clamp(32px, 9.5vw, 54px); letter-spacing: -.05em; }
+  .brand { font-size: 27px; }
+  .eyebrow, .sidebar-section-label { letter-spacing: .12em; }
+}
+@media (max-width: 360px) {
+  .site-header .brand { font-size: 20px; gap: 3px; }
+  .site-header .brand-mark { width: 28px; height: 28px; font-size: 24px; line-height: 1; }
+}
+@media (max-width: 400px) {
+  .site-header, .dashboard-page .site-header { padding-inline: 12px; gap: 6px; }
+  .site-header .header-brand { flex: 0 0 auto; margin-right: auto; }
+  .site-header .header-notifications { margin: 0; }
+  .site-header .motion-mode { margin-left: 0; flex-shrink: 0; }
+  .site-header .nav-toggle { flex-shrink: 0; }
+}

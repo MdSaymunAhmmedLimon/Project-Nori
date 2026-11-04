@@ -48,10 +48,11 @@ def top_up(user, *, amount, request_id, demo_channel, demo_outcome):
         description=f"SSLCOMMERZ demo top-up · {dict(DEMO_CHANNELS)[demo_channel]}")
 
 
-def prepay_quote(user, quote, method, *, demo_channel="", demo_outcome="", reuse=False):
+def prepay_quote(user, quote, method, *, demo_channel="", demo_outcome="", reuse=False, amount=None):
     """Called inside booking's atomic transaction after quote/owner validation."""
     if method not in DEMO_METHODS:
         return None
+    amount = quote.fare if amount is None else amount
     existing = DemoPrepayment.objects.select_for_update().filter(quote=quote).first()
     if existing:
         if reuse and existing.status == "PAID" and existing.method == method:
@@ -64,10 +65,10 @@ def prepay_quote(user, quote, method, *, demo_channel="", demo_outcome="", reuse
     wallet = None
     if method == "WALLET":
         wallet = locked_wallet(user, quote.currency)
-        if wallet.balance < quote.fare:
+        if wallet.balance < amount:
             raise Conflict("Insufficient Nori Wallet credits. Top up your demo wallet or choose another payment option.")
     payment = DemoPrepayment.objects.create(quote=quote, user=user, method=method,
-        channel=demo_channel if method == "SSL_DEMO" else "", amount=quote.fare, currency=quote.currency)
+        channel=demo_channel if method == "SSL_DEMO" else "", amount=amount, currency=quote.currency)
     if wallet:
         wallet.balance -= payment.amount
         wallet.save(update_fields=["balance"])
@@ -78,9 +79,10 @@ def prepay_quote(user, quote, method, *, demo_channel="", demo_outcome="", reuse
 
 
 def attach_prepayment(ride, prepayment):
+    from rides.fares import fare_summary
     if prepayment:
         Payment.objects.get_or_create(ride=ride, defaults={"amount": prepayment.amount,
-            "platform_fee": ride.quote.platform_fee, "currency": prepayment.currency,
+            "platform_fee": fare_summary(ride)["platform_fee"], "currency": prepayment.currency,
             "method": prepayment.method, "status": "PAID", "paid_at": prepayment.created_at})
 
 

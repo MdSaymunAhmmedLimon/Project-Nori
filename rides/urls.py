@@ -4,6 +4,9 @@ from . import views
 
 app_name = "rides"
 urlpatterns = [
+    path("coupons/", views.CouponList.as_view(), name="coupons"),
+    path("coupons/claim/", views.CouponClaim.as_view(), name="coupon-claim"),
+    path("preferences/", views.RiderPreferencesView.as_view(), name="preferences"),
     path("route/", views.RouteView.as_view(), name="route"),
     path("places/search/", views.PlaceSearchView.as_view(), name="place-search"),
     path("quotes/", views.QuoteView.as_view(), name="quote"),

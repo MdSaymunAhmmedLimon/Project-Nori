@@ -7,6 +7,88 @@ saved places, trip sharing, and support tools.
 
 ## Latest update
 
+The release review keeps the existing GitHub repository and Vercel project.
+Driver verification documents now persist in PostgreSQL with private downloads
+and a 3 MB upload limit. Readiness checks cover both PostgreSQL and Redis, and
+the build rejects missing migrations before applying schema changes.
+Include all new source files and migrations when pushing this update.
+See [the existing-deployment release guide](docs/RELEASE.md).
+
+Expand the live map, return to an active trip from other dashboard sections, and
+add editable quick replies to trip messages. Clear a route with Undo, or resume
+your route and vehicle after a reload. Lighter live updates, briefly cached place
+suggestions, and interruptible mobile sheet transitions improve responsiveness.
+See [journey tools and checks](docs/VISUAL_DESIGN.md#journey-tools-and-responsiveness).
+
+The homepage and booking workspace now share a clearer map-first design, a
+collapsible mobile booking sheet, grouped driver details, real profile-photo
+uploads, and consistent loading and empty states. Install the updated requirements
+and apply `accounts.0007_profile_photo`; `python run.py` handles both locally.
+See [visual design and verification](docs/VISUAL_DESIGN.md).
+
+Vehicle selection now has a brief color-matched glow, and booking/trip updates
+have a light sweep beneath the trip heading. These effects work with mouse,
+touch, and keyboard, follow the Appearance setting, and stop for reduced motion.
+Printed receipts keep a clean white background without the screen's 3D texture.
+See [motion behavior and browser checks](docs/MOTION.md).
+
+Operations records now show agreed fares after coupon savings, with separate
+payment status, clearer tables, and accurate result counts. Page transitions,
+table row entrances, and native form submission feedback respect motion settings.
+New database constraints protect saved-place names, coupon codes, reservations,
+and route stops; chat request IDs make retries safe after a lost response.
+Apply migration `rides.0010_data_integrity`. See [data integrity and interface
+refinement](docs/DATA_INTEGRITY.md) for the read-only audit and verification.
+
+The interface now has a more consistent visual system, clearer booking guidance,
+and dashboard links that survive reloads and browser Back/Forward. Offline
+feedback, bounded API requests, safe error pages, request references, and
+separate liveness/readiness endpoints improve recovery and troubleshooting.
+See [interface quality, diagnostics, and verification](docs/QUALITY.md).
+
+Interaction motion now includes animated input focus, button presses, a sliding
+workspace highlight, native dialog/disclosure transitions, outgoing content fades,
+smooth panel/list resizing, and automatic field-update feedback. The header's
+**Motion** control offers cinematic, calm, and off modes;
+device reduced-motion preferences take priority. See [motion behavior and browser
+checks](docs/MOTION.md).
+
+**Help & support** now includes searchable answers, private requests linked to
+your trips, conversation history, in-app reply notifications, and reopening after
+resolution. Riders and drivers can use **Get help with this trip** from the trip
+panel or open `/support/`.
+
+The **Support queue** gives authorized staff assignment controls, private notes,
+public replies, resolution history, queue counts, and filters for unassigned,
+owned, and older requests. Stale staff decisions are rejected while preserving
+the unsent draft. The new GitHub Actions workflow checks migrations, the full
+Python suite, PostgreSQL transactions, and desktop/mobile browser workflows.
+See [support workflows and release checks](docs/SUPPORT.md).
+
+## Pickup and comfort preferences
+
+Riders can now save comfort preferences in **My profile → Your ride, your way**,
+then add a pickup note or override their choices under **Make it your ride** when
+booking. The fare review, active trip, and reservation cards show the selected
+details. Assigned drivers see them during the trip; public share links and
+unaccepted offers do not expose them.
+
+Immediate and scheduled bookings keep their own snapshot, so later changes to
+saved preferences do not alter existing bookings. Pickup notes are limited to
+300 characters and are not saved as account defaults or browser route drafts.
+Comfort options are requests, not guarantees of assistance or vehicle capacity.
+
+Apply the new migration locally before starting an existing installation:
+
+```powershell
+.venv/Scripts/python.exe manage.py migrate --settings=ride_sharing_app.local_settings
+```
+
+For the configured deployment database, run `python manage.py migrate`; the
+existing Vercel build also applies migrations. No new dependencies are needed.
+
+## Performance
+
 Performance improvements reduce the 20-trip history fixture from 104 database
 queries to five, reservations from 22 to three, and chat from 24 to two. Dashboard
 polling and rendering also do less repeated work. Include the two new index
@@ -151,6 +233,8 @@ Optional desktop/mobile browser verification (Windows):
 .venv/Scripts/python.exe -m pip install -r requirements-dev.txt
 .venv/Scripts/python.exe scripts/browser_smoke.py
 .venv/Scripts/python.exe scripts/browser_experience_check.py
+.venv/Scripts/python.exe scripts/browser_preferences_check.py
+.venv/Scripts/python.exe scripts/browser_support_check.py
 ```
 
 The browser script uses installed Edge on Windows, or a Playwright Chromium
@@ -161,6 +245,22 @@ database to run. The experience check uses a local routing fixture to verify
 multi-stop bookings, quote expiry, keyboard navigation, arrival estimates,
 payouts, document submission, and mobile layout. It isolates both database and
 uploads and writes screenshots to `artifacts/experience/`.
+The preferences check exercises saved defaults, booking overrides, driver
+visibility, scheduled dispatch, and 390/320px layouts using disposable data.
+Its screenshots are saved to `artifacts/preferences/`.
+
+## Coupons and cinematic interface
+
+The shared interface now includes a midnight theme and distinct transitions for
+navigation, fare review, coupons, booking, trip milestones, and dialogs. Use the
+header's **Motion** control for cinematic, calm, or off; device reduced-motion
+preferences are respected. See [motion behavior](docs/MOTION.md).
+
+Riders can discover/save codes at `/offers/`. Authorized operators manage
+campaigns at `/operations/coupons/`. Discounts carry through cash/card, demo
+prepayments, scheduled rides, and receipts. See [coupon rules and API](docs/COUPONS.md).
+Run `python manage.py migrate` when upgrading an existing installation.
+Run `python scripts/browser_coupons_check.py` for the complete coupon browser flow.
 
 ## GitHub and Vercel
 

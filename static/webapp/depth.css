@@ -1,0 +1,236 @@
+/* Dimensional SVG icons and the final interaction layer. No image downloads or
+   animation loop: depth is drawn locally and motion only follows interaction. */
+.ui-icon {
+  overflow: visible;
+  transform-origin: 50% 55%;
+  transition: transform var(--motion-panel) var(--motion-ease),
+    translate var(--motion-control) var(--motion-ease),
+    color var(--motion-control) ease, filter var(--motion-control) ease,
+    box-shadow var(--motion-control) ease, background-color var(--motion-control) ease;
+}
+.icon-glyph {
+  filter: drop-shadow(0 1px 0 #07131bcc) drop-shadow(0 2px 1px #00000030);
+}
+.ui-icon:is([data-icon="ride"], [data-icon="wallet"], [data-icon="home"],
+  [data-icon="shield"], [data-icon="pin"], [data-icon="history"],
+  [data-icon="account"], [data-icon="notifications"], [data-icon="trophy"]) .icon-glyph > :first-child {
+  fill: currentColor;
+  fill-opacity: .22;
+}
+
+/* Raised enamel tiles: a lit top edge, a darker side, and a soft contact shadow. */
+.nav-item > span:first-child {
+  --tile-color: #a3eed9;
+  display: grid; place-items: center; flex: 0 0 34px;
+  width: 34px; height: 34px; border-radius: 11px;
+}
+.nav-item[data-tab="history"] > span:first-child { --tile-color: #b4ceff; }
+.nav-item[data-tab="wallet"] > span:first-child,
+.nav-item[data-tab="earnings"] > span:first-child,
+.nav-item[data-tab="payouts"] > span:first-child { --tile-color: #f2d297; }
+.nav-item[data-tab="account"] > span:first-child { --tile-color: #d4b8f9; }
+.nav-item[data-tab="notifications"] > span:first-child { --tile-color: #f5b7b4; }
+.nav-item[data-tab="stats"] > span:first-child { --tile-color: #a7dfee; }
+.nav-item > span:first-child,
+.journey-shortcuts button > .ui-icon,
+.confidence-icon, .safety-symbol, .inbox-icon, .recent-journey-icon,
+.journey-empty > span, .wallet-entry-icon, .leaderboard-symbol {
+  color: var(--tile-color, #b5f3e2);
+  background: linear-gradient(145deg, #ffffff19, #ffffff03 48%, #00000024), #203b48;
+  border: 1px solid #b3e8e629;
+  box-shadow: inset 0 1px 0 #ffffff30, inset 0 -2px 0 #07172570,
+    0 3px 0 #081722, 0 6px 10px #00000026;
+  transition: transform var(--motion-panel) var(--motion-ease),
+    box-shadow var(--motion-panel) var(--motion-ease),
+    border-color var(--motion-control) ease, color var(--motion-control) ease;
+}
+.nav-item.active > span:first-child {
+  border-color: #a4edd663;
+  box-shadow: inset 0 1px 0 #ffffff40, inset 0 -2px 0 #07172570,
+    0 3px 0 #081722, 0 6px 14px #00000033, 0 0 16px #8de3cd0d;
+}
+.nav-item .ui-icon { width: 20px; height: 20px; }
+.journey-shortcuts button > .ui-icon { width: 42px; height: 42px; padding: 9px; border-radius: 13px; }
+.journey-shortcuts button:nth-child(2) > .ui-icon { --tile-color: #c7c6ff; background-color: #323451; }
+.journey-shortcuts button:nth-child(3) > .ui-icon { --tile-color: #f3d3a0; background-color: #453c35; }
+.confidence-icon, .safety-symbol { border-radius: 18px; }
+.brand-mark {
+  background: linear-gradient(145deg, #c0f9e5, #83d8be 58%, #61b69e);
+  box-shadow: inset 0 1px 0 #ffffffa1, inset 0 -2px 0 #347c6a80,
+    0 3px 0 #1b4f43, 0 6px 12px #00000025;
+  transition: transform var(--motion-panel) var(--motion-ease), box-shadow var(--motion-panel) ease;
+}
+
+/* Vehicle illustrations keep the same DOM hooks and sizing as the booking UI. */
+.vehicle-art {
+  --vehicle-body: #c5e7e2; --vehicle-side: #639a96;
+  --vehicle-top: #ecfff7; --vehicle-edge: #416a70;
+  overflow: visible;
+  filter: drop-shadow(0 5px 3px #00000038);
+  transform-origin: 50% 65%;
+  transition: transform var(--motion-panel) var(--motion-ease),
+    translate var(--motion-panel) var(--motion-ease), filter var(--motion-panel) ease;
+}
+.vehicle-comfort { --vehicle-body: #9dabe2; --vehicle-side: #52659c; --vehicle-top: #d1d9ff; --vehicle-edge: #38456e; }
+.vehicle-xl { --vehicle-body: #e6cc9f; --vehicle-side: #aa885b; --vehicle-top: #fff0d0; --vehicle-edge: #735d42; }
+.vehicle-moto { --vehicle-body: #99e7c8; --vehicle-side: #429b80; --vehicle-top: #d2ffec; --vehicle-edge: #285e54; }
+.vehicle-body { fill: var(--vehicle-body); }
+.vehicle-side { fill: var(--vehicle-side); }
+.vehicle-top { fill: var(--vehicle-top); }
+.vehicle-edge { stroke: var(--vehicle-edge); }
+
+/* Shared state transitions, including surfaces inserted by API responses. */
+:is(.trip-row, .notification, .inbox-item, .wallet-entry, .saved-place-row,
+  .command-option, .place-item, .ticket-card, .thread-entry, .destination-prompt,
+  .booking-saved-places, .booking-preferences, .feedback-tag, .fav-btn, .add-stop-button) {
+  transition: background-color var(--motion-control) ease,
+    border-color var(--motion-control) ease, color var(--motion-control) ease,
+    box-shadow var(--motion-control) ease, opacity var(--motion-control) ease,
+    transform var(--motion-control) var(--motion-ease);
+}
+.journey-shortcuts button {
+  transition: transform var(--motion-panel) var(--motion-ease),
+    scale var(--motion-fast) var(--motion-ease), background-color var(--motion-control) ease,
+    border-color var(--motion-control) ease, box-shadow var(--motion-panel) ease;
+}
+.vehicle-option > span {
+  transition: background-color var(--motion-control) ease, border-color var(--motion-control) ease,
+    box-shadow var(--motion-panel) ease, color var(--motion-control) ease;
+}
+.vehicle-option input:checked + span .vehicle-art { filter: drop-shadow(0 6px 4px #00000050); }
+.vehicle-option input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 4px; }
+.nav-toggle .icon-glyph > path { transition: d var(--motion-control) var(--motion-ease); }
+.nav-toggle[aria-expanded="true"] .icon-glyph > path { d: path("M6 6L18 18M12 12L12 12M6 18L18 6"); }
+
+html[data-motion="cinematic"] :is(.nav-item:focus-visible, .nav-item.active) .ui-icon,
+html[data-motion="cinematic"] .journey-shortcuts button:focus-visible > .ui-icon {
+  transform: perspective(240px) rotateX(9deg) rotateY(-12deg) translateY(-1px);
+}
+html[data-motion="cinematic"] .vehicle-option input:checked + span .vehicle-art {
+  transform: perspective(400px) rotateY(-8deg) translateY(-2px);
+}
+@media (hover: hover) and (pointer: fine) {
+  html[data-motion="cinematic"] :is(.nav-item:hover, .header-notifications:hover,
+    .help-card:hover, .reserve-link:hover, .home-booking-title:hover) .ui-icon,
+  html[data-motion="cinematic"] .journey-shortcuts button:hover > .ui-icon {
+    transform: perspective(240px) rotateX(12deg) rotateY(-16deg) translateY(-2px);
+  }
+  html[data-motion="cinematic"] .service-card:hover .vehicle-art,
+  html[data-motion="cinematic"] .vehicle-option:hover .vehicle-art {
+    transform: perspective(400px) rotateX(5deg) rotateY(-10deg) translateY(-3px);
+  }
+  html[data-motion="cinematic"] .brand:hover .brand-mark { transform: perspective(240px) rotateY(-14deg) rotateZ(-4deg); }
+  html[data-motion="cinematic"] .nav-item:active .ui-icon,
+  html[data-motion="cinematic"] .journey-shortcuts button:active > .ui-icon {
+    transform: perspective(240px) rotateX(0) rotateY(0) translateY(1px);
+  }
+}
+
+/* Calm/off modes retain depth without movement, including legacy hover rules. */
+html:not([data-motion="cinematic"]) :is(.service-card:hover, .journey-shortcuts button:hover, .fav-btn:hover) { transform: none; }
+
+/* Surfaces move through perspective only while changing state. In particular,
+   never put a permanent transform/perspective on main: it contains fixed UI. */
+html[data-motion="cinematic"] dialog {
+  --dialog-entry: perspective(1200px) translate3d(0, 16px, -90px) rotateX(8deg);
+  translate: none; scale: none;
+}
+html[data-motion="cinematic"] details { --disclosure-entry: perspective(1000px) rotateX(-8deg); }
+html[data-motion="cinematic"] #schedule-picker-row { --schedule-entry: perspective(1000px) translate3d(0, -6px, -40px) rotateX(-14deg); }
+.preference-option > span, .rating-tags label > span, .star-rating label > span { display: inline-block; }
+
+/* Every actionable surface can float, including plain links and selection
+   tiles. Low-specificity display preserves existing flex/grid button layouts. */
+:where(a[href], [role="button"], [role="tab"], [role="option"]) { display: inline-block; }
+html[data-motion="cinematic"] :is(button, a[href], summary, select,
+  input[type="button"], input[type="submit"], input[type="reset"],
+  [role="button"], [role="tab"], [role="option"],
+  .vehicle-option > span, .preference-option > span, .gateway-options label > span,
+  .rating-tags label > span, .star-rating label > span) {
+  transition: transform var(--motion-control) var(--motion-ease),
+    translate var(--motion-control) var(--motion-ease), scale var(--motion-fast) var(--motion-ease),
+    background-color var(--motion-control) ease, border-color var(--motion-control) ease,
+    color var(--motion-control) ease, box-shadow var(--motion-control) ease, opacity var(--motion-control) ease;
+}
+html[data-motion="cinematic"] :is(button, a[href], summary, [role="button"], [role="tab"]):focus-visible,
+html[data-motion="cinematic"] :is(.vehicle-option, .preference-option, .gateway-options label, .rating-tags label, .star-rating label):has(input:focus-visible) > span {
+  transform: perspective(1000px) translate3d(0, -2px, 3px) rotateX(2deg);
+  box-shadow: 0 7px 18px #00000024;
+}
+@media (hover: hover) and (pointer: fine) {
+  html[data-motion="cinematic"] :is(button, a[href], summary, [role="button"], [role="tab"], [role="option"]):not(:disabled):not([aria-disabled="true"]):not([aria-busy="true"]):hover,
+  html[data-motion="cinematic"] :is(.vehicle-option, .preference-option, .gateway-options label, .rating-tags label, .star-rating label):not(:has(input:disabled)):hover > span {
+    transform: perspective(1000px) translate3d(0, -2px, 4px) rotateX(2.5deg) rotateY(-1.5deg);
+    box-shadow: 0 2px 4px #00000024, 0 7px 18px #00000020;
+    translate: none;
+  }
+}
+/* The held pose and release spring share one interruptible JS effect. Only
+   lighting changes here, so CSS :active cannot fight the press transform. */
+html[data-motion="cinematic"] [data-floating-press] {
+  box-shadow: inset 0 1px 8px #00000025, 0 2px 5px #00000024, 0 0 0 1px #8de3cd24;
+}
+html[data-motion="cinematic"] :is(input, textarea, select):focus-visible {
+  box-shadow: 0 0 0 4px #8de3cd18, 0 8px 22px #00000025;
+}
+.location-input .location-dot {
+  transition: transform var(--motion-control) var(--motion-ease), box-shadow var(--motion-control) ease;
+}
+html[data-motion="cinematic"] .location-input:focus-within .location-dot { transform: perspective(160px) rotateY(25deg) rotateX(-15deg); }
+html[data-motion="cinematic"] .location-input:focus-within .map-picker .ui-icon { transform: perspective(240px) rotateY(-18deg) translateZ(6px); }
+@keyframes nori-depth-working {
+  0%, 100% { transform: perspective(320px) rotateY(-28deg) translateZ(-8px) scaleX(.25); opacity: .35; }
+  50% { transform: perspective(320px) rotateY(8deg) translateZ(0) scaleX(1); opacity: .8; }
+}
+html[data-motion="cinematic"] button[aria-busy="true"]::after { animation-name: nori-depth-working; }
+@keyframes nori-depth-row {
+  from { opacity: 0; transform: perspective(1200px) translate3d(0, 8px, -35px) rotateX(8deg); }
+  to { opacity: 1; transform: perspective(1200px) translate3d(0, 0, 0) rotateX(0); }
+}
+html[data-motion="cinematic"] .data-table tbody tr { animation-name: nori-depth-row; }
+.service-card, .help-card, .coupon-card {
+  transition: transform var(--motion-panel) var(--motion-ease),
+    border-color var(--motion-control) ease, box-shadow var(--motion-panel) ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  html[data-motion="cinematic"] :is(.service-card, .help-card, .coupon-card):hover,
+  html[data-motion="cinematic"] .journey-shortcuts button:hover {
+    transform: perspective(1000px) rotateX(2deg) rotateY(-2deg) translateY(-3px);
+    box-shadow: 0 3px 6px #00000026, 2px 12px 24px #00000026;
+  }
+}
+@keyframes nori-depth-page-in {
+  from { opacity: 0; transform: perspective(1600px) translate3d(28px, 0, -130px) rotateY(-7deg); }
+  to { opacity: 1; transform: perspective(1600px) translate3d(0, 0, 0) rotateY(0deg); }
+}
+@keyframes nori-depth-page-out {
+  from { opacity: 1; transform: perspective(1600px) translate3d(0, 0, 0) rotateY(0deg); }
+  to { opacity: 0; transform: perspective(1600px) translate3d(-24px, 0, -170px) rotateY(7deg); }
+}
+html[data-motion="cinematic"]::view-transition-old(root) {
+  transform-origin: 50% 35%; animation: nori-depth-page-out 360ms var(--motion-ease) both;
+}
+html[data-motion="cinematic"]::view-transition-new(root) {
+  transform-origin: 50% 35%; animation: nori-depth-page-in 560ms var(--motion-ease) both;
+}
+@media (max-width: 700px) {
+  .nav-item > span:first-child { flex-basis: 28px; width: 28px; height: 28px; border-radius: 9px; }
+  .nav-item .ui-icon { width: 17px; height: 17px; }
+  .journey-shortcuts button > .ui-icon { width: 36px; height: 36px; padding: 7px; border-radius: 11px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ui-icon, .vehicle-art, .brand-mark,
+  .service-card:hover, .help-card:hover, .coupon-card:hover,
+  .journey-shortcuts button:hover, .fav-btn:hover { transform: none !important; translate: none !important; }
+  dialog { --dialog-entry: none !important; }
+  details { --disclosure-entry: none !important; }
+  #schedule-picker-row { --schedule-entry: none !important; }
+}
+@media (forced-colors: active) {
+  .icon-glyph, .vehicle-art { filter: none; }
+  .nav-item > span:first-child, .journey-shortcuts button > .ui-icon { color: ButtonText; border-color: ButtonText; box-shadow: none; }
+}
+@media print {
+  .ui-icon, .vehicle-art { filter: none; transform: none !important; }
+  .icon-glyph { filter: none; }
+}

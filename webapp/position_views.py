@@ -164,6 +164,9 @@ def team_dashboard(request):
     cards = []
     if can_view(request.user, "rides.view_sosalert"):
         cards.append({"label": "Open safety alerts", "count": SOSAlert.objects.filter(resolved_at__isnull=True).count(), "url": "/operations/support/", "description": "Review alerts and follow up on rider safety."})
+    if request.user.has_perm("supportdesk.view_ticket"):
+        from supportdesk.models import Ticket
+        cards.append({"label": "Open support requests", "count": Ticket.objects.exclude(status="RESOLVED").count(), "url": "/support/queue/", "description": "Take ownership, reply to customers and follow up on unresolved requests."})
     if can_view(request.user, "rides.view_lostitem"):
         cards.append({"label": "Lost-item reports", "count": LostItem.objects.count(), "url": "/operations/support/?kind=lost", "description": "Help riders reconnect with their belongings."})
     if can_view(request.user, "rides.view_ride"):

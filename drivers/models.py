@@ -1,7 +1,9 @@
 from decimal import Decimal
+from pathlib import PurePosixPath
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
+from django.core.files.base import ContentFile
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models.functions import Lower
@@ -98,6 +100,12 @@ def driver_document_upload_path(instance, filename):
     return f"driver_docs/{instance.driver.pk}/{filename}"
 
 
+class DriverDocumentManager(models.Manager):
+    def get_queryset(self):
+        # Lists, approval checks, and dashboards never need the document bytes.
+        return super().get_queryset().defer("content")
+
+
 class DriverDocument(models.Model):
     class DocType(models.TextChoices):
         LICENSE_FRONT = "LICENSE_FRONT", "Driving licence (front)"
@@ -118,6 +126,10 @@ class DriverDocument(models.Model):
     )
     doc_type = models.CharField(max_length=20, choices=DocType.choices)
     file = models.FileField(upload_to=driver_document_upload_path)
+    # Keep the existing filename column for upgrades and legacy disk downloads.
+    # Bounded uploads belong to the document row, so replacement/deletion is atomic.
+    content = models.BinaryField(null=True, editable=False)
+    objects = DriverDocumentManager()
     review_status = models.CharField(
         max_length=8, choices=ReviewStatus.choices, default=ReviewStatus.PENDING
     )
@@ -136,6 +148,33 @@ class DriverDocument(models.Model):
 
     def __str__(self):
         return f"{self.driver} — {self.get_doc_type_display()}"
+
+    def save(self, *args, **kwargs):
+        if self.file and not self.file._committed:
+            from .documents import MAX_DOCUMENT_BYTES, validate_document
+
+            upload = self.file.file
+            validate_document(upload)
+            upload.seek(0)
+            content = upload.read(MAX_DOCUMENT_BYTES + 1)
+            if not content or len(content) > MAX_DOCUMENT_BYTES:
+                raise ValidationError("Choose a document up to 3 MB.")
+            self.content = content
+            # Assign a committed filename: FileField must not write to local disk.
+            filename = self.file.field.generate_filename(self, upload.name)
+            path = PurePosixPath(filename)
+            available = self.file.field.max_length - len(str(path.parent)) - 1
+            filename = str(path.parent / (path.stem[:available - len(path.suffix)] + path.suffix))
+            self.file = filename
+            if kwargs.get("update_fields") is not None:
+                kwargs["update_fields"] = set(kwargs["update_fields"]) | {"file", "content"}
+        super().save(*args, **kwargs)
+
+    def open_file(self):
+        content = self.content
+        if content is not None:
+            return ContentFile(bytes(content), name=self.file.name)
+        return self.file.open("rb")
 
 
 class PayoutRequest(models.Model):

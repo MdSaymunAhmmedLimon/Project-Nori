@@ -1,0 +1,28 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#0c1421">
+  <title>{{ title }} · Nori</title>
+  <link rel="icon" href="{% static 'webapp/mark.svg' %}" type="image/svg+xml">
+  <link rel="stylesheet" href="{% static 'webapp/fonts.css' %}">
+  <link rel="stylesheet" href="{% static 'webapp/recovery.css' %}">
+  <link rel="stylesheet" href="{% static 'webapp/typography.css' %}">
+</head>
+<body>
+  <header><a class="brand" href="/" aria-label="Nori home"><span>n</span>nori.</a><span>Everyday journeys, thoughtfully connected.</span></header>
+  <main>
+    <div class="error-symbol" aria-hidden="true">{{ status }}</div>
+    <p class="eyebrow">A PAUSE IN YOUR JOURNEY</p>
+    <h1>{{ title }}</h1>
+    <p class="description">{{ description }}</p>
+    <nav aria-label="Recovery options"><a class="button" href="/app/">Go to dashboard <span aria-hidden="true">→</span></a><a class="button secondary" href="/">Back to home</a></nav>
+    <p class="help">Still need a hand? <a href="/support/">Visit Help &amp; support</a></p>
+    {% if request_id %}<div class="reference"><span>Support reference</span><code>{{ request_id }}</code></div>{% endif %}
+  </main>
+  <footer>Nori · A better way to go</footer>
+</body>
+</html>

@@ -92,6 +92,7 @@ def dashboard(request):
 @never_cache
 @require_http_methods(["GET", "HEAD"])
 def receipt(request, ride_id):
+    from rides.fares import fare_summary
     payment = get_object_or_404(
         Payment.objects.select_related("ride__quote", "ride__rider", "ride__driver").filter(
             Q(ride__rider=request.user) | Q(ride__driver=request.user),
@@ -103,6 +104,7 @@ def receipt(request, ride_id):
         "payment": payment, "ride": payment.ride,
         "driver_copy": request.user.pk == payment.ride.driver_id,
         "driver_net": payment.amount - payment.platform_fee,
+        "fare_summary": fare_summary(payment.ride),
     })
 
 

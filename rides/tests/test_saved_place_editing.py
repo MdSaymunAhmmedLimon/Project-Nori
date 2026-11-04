@@ -64,6 +64,14 @@ class SavedPlaceEditingTests(APITestCase):
         self.place.delete()
         self.assertEqual(self.client.patch(self.url, {"label": "Home"}).status_code, 404)
 
+    def test_legacy_padded_names_return_a_friendly_conflict(self):
+        SavedPlace.objects.filter(pk=self.place.pk).update(label=" Home ")
+        response = self.client.post("/api/rides/saved-places/", {
+            "label": "home", "address": "Another home", "latitude": "23", "longitude": "90",
+        })
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(SavedPlace.objects.count(), 1)
+
     def test_list_remains_paginated_and_private_after_edits(self):
         SavedPlace.objects.bulk_create([
             SavedPlace(user=self.rider, label=f"Place {number}", address="Dhaka", latitude=23, longitude=90)

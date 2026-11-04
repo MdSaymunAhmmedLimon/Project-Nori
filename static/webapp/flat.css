@@ -1,0 +1,37 @@
+/* Appearance is independent of the device's animation preference. These rules
+   also match the isolated visual snapshots used during content replacement. */
+.site-header select.motion-mode {
+  width: 86px; min-height: 36px; margin-bottom: 0; padding: 7px 10px;
+  font: inherit; font-size: 12px; font-weight: 600; border-radius: 10px;
+  flex-shrink: 0; cursor: pointer;
+}
+.site-header select.motion-mode:disabled { cursor: default; }
+.vehicle-flat-art { display: none; }
+[data-appearance="2d"] .vehicle-depth-art { display: none; }
+[data-appearance="2d"] .vehicle-flat-art { display: inline; }
+[data-appearance="2d"] .icon-glyph,
+[data-appearance="2d"] .ui-icon,
+[data-appearance="2d"] .vehicle-art { filter: none; }
+[data-appearance="2d"] .ui-icon[data-icon] .icon-glyph > :first-child { fill: none; }
+[data-appearance="2d"] :is(.nav-item > span:first-child, .journey-shortcuts button > .ui-icon,
+  .confidence-icon, .safety-symbol, .inbox-icon, .recent-journey-icon,
+  .journey-empty > span, .wallet-entry-icon, .leaderboard-symbol) {
+  background: #203346; box-shadow: none; border-color: #3a5064;
+}
+[data-appearance="2d"] .nav-item.active > span:first-child { background: #264a4b; border-color: #72bba7; }
+[data-appearance="2d"] .brand-mark { background: var(--accent); box-shadow: none; }
+[data-appearance="2d"] :is(.ui-icon, .vehicle-art, .brand-mark) { transform: none; translate: none; }
+
+html[data-motion="flat"] { --motion-panel: 280ms; }
+@media (hover: hover) and (pointer: fine) {
+  html[data-motion="flat"] :is(.service-card, .help-card, .coupon-card, .journey-shortcuts button):hover { transform: translateY(-2px); }
+  html[data-motion="flat"] :is(.button, .icon-button, .header-notifications):not(:disabled):hover { translate: 0 -1px; }
+}
+
+/* Mode changes settle old CSS transforms immediately, including active hovers. */
+html[data-appearance-switching] *, html[data-appearance-switching] *::before,
+html[data-appearance-switching] *::after, html[data-appearance-switching] details::details-content,
+html[data-appearance-switching] dialog::backdrop { transition: none !important; animation: none !important; }
+@media (max-width: 400px) {
+  .site-header select.motion-mode { width: 70px; font-size: 11px; padding-inline: 6px; }
+}

@@ -84,5 +84,12 @@ DATABASES = {"default": {
 REDIS_URL = required_env("REDIS_URL")
 if urlsplit(REDIS_URL).scheme not in {"redis", "rediss"}:
     raise ImproperlyConfigured("REDIS_URL must use redis:// or rediss://, not a REST API URL.")
+if not urlsplit(REDIS_URL).hostname:
+    raise ImproperlyConfigured("REDIS_URL must specify a Redis host.")
+CACHES = {"default": {
+    "BACKEND": "django.core.cache.backends.redis.RedisCache",
+    "LOCATION": REDIS_URL,
+    "OPTIONS": {"socket_connect_timeout": 3, "socket_timeout": 3},
+}}
 
 STATIC_URL = "/static/"

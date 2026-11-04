@@ -1,6 +1,8 @@
 from decimal import Decimal
 
 from django.db import IntegrityError, transaction
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.urls import reverse
 from rest_framework import serializers
 
 
@@ -100,6 +102,20 @@ class VehicleSerializer(WritableFieldsOnlyMixin, serializers.ModelSerializer):
 
 class DriverDocumentSerializer(serializers.ModelSerializer):
     """Serializer for driver document uploads (multipart/form-data)."""
+
+    def validate_file(self, value):
+        from .documents import validate_document
+
+        try:
+            validate_document(value)
+        except DjangoValidationError as error:
+            raise serializers.ValidationError(error.messages) from error
+        return value
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        data["file"] = reverse("drivers:document-file", kwargs={"pk": instance.pk})
+        return data
 
     class Meta:
         model = DriverDocument

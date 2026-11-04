@@ -3,6 +3,7 @@
 from datetime import timedelta, timezone as datetime_timezone
 
 from django.utils import timezone
+from .fares import fare_summary
 
 
 def calendar_text(value):
@@ -30,9 +31,11 @@ def reservation_calendar(reservation):
         return value.astimezone(datetime_timezone.utc).strftime("%Y%m%dT%H%M%SZ")
 
     quote = reservation.quote
+    totals = fare_summary(reservation)
     description = (
         f"Pickup: {quote.pickup_label}\nDestination: {quote.destination_label}\n"
-        f"Estimated fare: {quote.currency} {quote.fare}\n"
+        f"Estimated fare: {quote.currency} {totals['total_fare']}\n"
+        + (f"Coupon: {totals['coupon_code']} (saved {quote.currency} {totals['discount_applied']})\n" if totals['coupon_code'] else "") +
         "Driver availability is not guaranteed. Check Nori before pickup.\n"
         "This reminder does not update automatically. If you change or cancel "
         "your reservation, update or remove the calendar event."

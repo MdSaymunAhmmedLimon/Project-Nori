@@ -1,0 +1,7 @@
+<article class="panel ticket-card">
+  <div class="ticket-card-main"><div class="ticket-meta"><span>{{ ticket.reference }}</span><span>{{ ticket.get_category_display }}</span>{% if queue %}<span>{{ ticket.requester.username }} · {{ ticket.requester.get_role_display }}</span>{% endif %}</div>
+    <h2><a href="{% if queue %}{% url 'supportdesk:queue-detail' ticket.pk %}{% else %}{% url 'supportdesk:detail' ticket.pk %}{% endif %}">{{ ticket.subject }}</a></h2>
+    {% if ticket.ride %}<p class="ticket-route">{{ ticket.ride.quote.pickup_label }} → {{ ticket.ride.quote.destination_label }}</p>{% endif %}
+    <p class="ticket-updated">Updated <time datetime="{{ ticket.updated_at|date:'c' }}">{{ ticket.updated_at|date:'M j, Y H:i' }} UTC</time>{% if queue %} · {% if ticket.assigned_to %}Assigned to {{ ticket.assigned_to.username }}{% else %}Unassigned{% endif %}{% endif %}</p>
+  </div><div class="ticket-card-end"><span class="ticket-status status-{{ ticket.status|lower }}">{% if queue and ticket.status == 'WAITING' %}Awaiting customer{% else %}{{ ticket.get_status_display }}{% endif %}</span><a class="plain-link" aria-label="Open request {{ ticket.reference }}" href="{% if queue %}{% url 'supportdesk:queue-detail' ticket.pk %}{% else %}{% url 'supportdesk:detail' ticket.pk %}{% endif %}">View request ↗</a></div>
+</article>

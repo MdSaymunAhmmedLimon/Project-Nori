@@ -1,0 +1,18 @@
+{% extends 'webapp/base.html' %}{% load static %}
+{% block title %}Help & support · Nori{% endblock %}
+{% block robots %}noindex, nofollow{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'webapp/support.css' %}">{% endblock %}
+{% block content %}
+<section class="support-workspace wrap">
+  {% if queue %}{% include 'webapp/operations_nav.html' %}{% else %}
+  <nav class="support-nav" aria-label="Support navigation">
+    <a href="{% url 'supportdesk:home' %}" {% if request.resolver_match.url_name == 'home' %}aria-current="page"{% endif %}>Help center</a>
+    <a href="{% url 'supportdesk:tickets' %}" {% if request.resolver_match.url_name == 'tickets' or request.resolver_match.url_name == 'detail' %}aria-current="page"{% endif %}>My requests</a>
+    {% if workspace_access.tickets %}<a href="{% url 'supportdesk:queue' %}">Support queue</a>{% endif %}
+    <a href="{% url workspace_home %}">Back to dashboard ↗</a>
+  </nav>
+  {% for message in messages %}<div class="ops-notice {{ message.tags }}" role="status">{{ message }}</div>{% endfor %}
+  {% endif %}
+  {% block support_content %}{% endblock %}
+</section>
+{% endblock %}

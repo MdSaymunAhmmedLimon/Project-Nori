@@ -41,9 +41,9 @@ class UserSerializer(WritableFieldsOnlyMixin, serializers.ModelSerializer):
         fields = (
             "id", "username", "email", "first_name", "last_name",
             "phone_number", "role", "date_joined", "security_question",
-            "security_answer",
+            "security_answer", "profile_photo",
         )
-        read_only_fields = ("id", "username", "email", "role", "date_joined")
+        read_only_fields = ("id", "username", "email", "role", "date_joined", "profile_photo")
 
     def update(self, instance, validated_data):
         answer = validated_data.pop("security_answer", None)

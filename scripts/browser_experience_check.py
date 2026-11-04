@@ -115,14 +115,68 @@ def main(scenario="experience"):
                         run_scenarios(browser, base, sessions, rider, driver, admin, live_rider, live)
                         browser.close()
                         return
+                    if scenario == "preferences":
+                        from browser_preferences_check import run_scenarios
+                        run_scenarios(browser, base, sessions, rider, driver, live)
+                        browser.close()
+                        return
+                    if scenario == "support":
+                        from browser_support_check import run_scenarios
+                        run_scenarios(browser, base, sessions, rider, driver, admin, completed)
+                        browser.close()
+                        return
+                    if scenario == "coupons":
+                        from browser_coupons_check import run_scenarios
+                        run_scenarios(browser, base, sessions, rider, driver, admin)
+                        browser.close()
+                        return
+                    if scenario == "reliability":
+                        from browser_reliability_check import run_scenarios
+                        run_scenarios(browser, base, sessions, rider, driver, admin)
+                        browser.close()
+                        return
+                    if scenario == "qc_regressions":
+                        from browser_qc_regressions_check import run_scenarios
+                        run_scenarios(browser, base, sessions, rider, driver)
+                        browser.close()
+                        return
+                    if scenario == "motion":
+                        from browser_motion_check import run_scenarios
+                        run_scenarios(browser, base, sessions, rider)
+                        browser.close()
+                        return
+                    if scenario == "effects":
+                        from browser_effects_check import run_scenarios
+                        run_scenarios(browser, base, sessions, rider, driver)
+                        browser.close()
+                        return
+                    if scenario == "visual":
+                        from browser_visual_check import run_scenarios
+                        run_scenarios(browser, base, sessions, rider, driver, live_rider)
+                        browser.close()
+                        return
+                    if scenario == "ease":
+                        from browser_ease_check import run_scenarios
+                        run_scenarios(browser, base, sessions, rider, driver, live_rider)
+                        browser.close()
+                        return
+                    if scenario == "sound":
+                        from browser_sound_check import run_scenarios
+                        run_scenarios(browser, base, sessions, rider)
+                        browser.close()
+                        return
+                    if scenario == "refinement":
+                        from browser_refinement_check import run_scenarios
+                        run_scenarios(browser, base, sessions, rider, admin, live_rider, live, completed)
+                        browser.close()
+                        return
                     errors = []
 
                     def new_page(user):
                         context = browser.new_context(viewport={'width': 1440, 'height': 1050})
                         context.add_cookies([{'name': 'sessionid', 'value': sessions[user.pk], 'url': base}])
                         # Keep third-party tile availability out of workflow assertions.
-                        context.route('**/tile.openstreetmap.org/**', lambda route: route.abort())
-                        context.route('**/*.tile.openstreetmap.org/**', lambda route: route.abort())
+                        context.route('**/*', lambda route: route.continue_() if route.request.url.startswith(base) else route.abort())
                         page = context.new_page()
                         page.on('pageerror', lambda error: errors.append(str(error)))
                         page.set_default_timeout(15000)
@@ -171,8 +225,15 @@ def main(scenario="experience"):
                     expect(page.locator('#quick-actions-dialog')).to_be_visible()
                     page.keyboard.press('Escape')
                     page.locator('[data-tab=ride]').click()
-                    with page.expect_response(lambda response: '/api/rides/quotes/' in response.url and response.request.method == 'POST'):
-                        page.locator('#quote-form [type=submit]').click()
+                    expect(page.locator('#pickup-label')).to_have_value('Banani')
+                    expect(page.locator('#destination-label')).to_have_value('Gulshan 2 Circle')
+                    try:
+                        with page.expect_response(lambda response: '/api/rides/quotes/' in response.url and response.request.method == 'POST'):
+                            page.locator('#quote-form [type=submit]').click()
+                    except Exception:
+                        page.screenshot(path=str(artifacts / 'quote-failure.png'), full_page=True)
+                        print(page.locator('#quote-form').evaluate('(form) => [...form.elements].map(e => ({name:e.name, value:e.value, disabled:e.disabled, validation:e.validationMessage}))'), flush=True)
+                        raise
                     page.locator('#request-ride').click()
                     expect(page.locator('#trip-panel')).to_be_visible()
                     expect(page.locator('#trip-content')).to_contain_text('STOP 2')
@@ -216,11 +277,21 @@ def main(scenario="experience"):
                     driver_page.locator('#driver-document-form [name=file]').set_input_files({'name': 'licence.pdf', 'mimeType': 'application/pdf', 'buffer': b'%PDF-1.4\nTest fixture'})
                     driver_page.locator('#driver-document-form [type=submit]').click()
                     expect(driver_page.locator('#driver-documents-list')).to_contain_text('pending')
+                    driver_page.reload()
+                    with driver_page.expect_download() as downloaded:
+                        driver_page.locator('#driver-documents-list a').click()
+                    assert Path(downloaded.value.path()).read_bytes() == b'%PDF-1.4\nTest fixture'
+                    with closing(sqlite3.connect(database)) as db:
+                        document_id, document_bytes = db.execute('SELECT id, content FROM drivers_driverdocument').fetchone()
+                    assert document_bytes == b'%PDF-1.4\nTest fixture'
                     driver_page.locator('[data-tab=ride]').click()
                     expect(driver_page.locator('#driver-review')).to_have_text('Awaiting review')
                     driver_page.screenshot(path=str(artifacts / 'driver-desktop.png'), full_page=True)
                     ops = new_page(admin)
                     ops.goto(base + '/operations/')
+                    document_response = ops.request.get(base + f'/operations/documents/{document_id}/file/')
+                    assert document_response.status == 200
+                    assert document_response.body() == document_bytes
                     ops.screenshot(path=str(artifacts / 'operations-desktop.png'), full_page=True)
                     assert not errors, errors
                     browser.close()

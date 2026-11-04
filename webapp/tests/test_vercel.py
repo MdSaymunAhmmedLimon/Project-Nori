@@ -5,6 +5,7 @@ from pathlib import Path
 import secrets
 import subprocess
 import sys
+import tempfile
 
 from django.test import SimpleTestCase
 
@@ -79,6 +80,18 @@ class VercelStartupTests(SimpleTestCase):
             "assert client.post('/login/', {}, HTTP_HOST='nori.example.com', HTTP_X_FORWARDED_PROTO='https').status_code == 403"
         )
 
+    def test_production_static_assets_collect_without_service_connections(self):
+        with tempfile.TemporaryDirectory(dir=ROOT / ".venv") as directory:
+            self.run_vercel(
+                "from django.conf import settings; from pathlib import Path; "
+                f"settings.STATIC_ROOT = Path({directory!r}); "
+                "from django.core.management import call_command; "
+                "call_command('collectstatic', interactive=False, verbosity=0); "
+                "assert (settings.STATIC_ROOT / 'webapp/app.js').is_file(); "
+                "assert (settings.STATIC_ROOT / 'webapp/style.css').is_file(); "
+                "assert (settings.STATIC_ROOT / 'admin/css/base.css').is_file()"
+            )
+
     def test_production_and_preview_links_use_the_correct_origin(self):
         for environment, expected in (
             ("production", "https://nori.example.com"),
@@ -135,6 +148,7 @@ class VercelStartupTests(SimpleTestCase):
             ("DATABASE_URL", "sqlite:///local.sqlite3", "must be a PostgreSQL"),
             ("DATABASE_URL", "postgresql://test_user:test_password@db.example.com/nori?sslmode=disable", "must require TLS"),
             ("REDIS_URL", "https://cache.example.com", "not a REST API URL"),
+            ("REDIS_URL", "redis://", "must specify a Redis host"),
             ("PUBLIC_BASE_URL", "http://nori.example.com", "HTTPS origin"),
             ("PUBLIC_BASE_URL", "https://nori.example.com/path", "HTTPS origin"),
         ):

@@ -45,6 +45,7 @@ INSTALLED_APPS = [
     "notifications",
     "payments",
     "webapp",
+    "supportdesk",
 ]
 
 AUTHENTICATION_BACKENDS = [
@@ -52,6 +53,7 @@ AUTHENTICATION_BACKENDS = [
     "accounts.access.PositionBackend",
 ]
 MIDDLEWARE = [
+    "webapp.middleware.RequestDiagnosticsMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
@@ -106,7 +108,7 @@ REST_FRAMEWORK = {
         "rest_framework.authentication.SessionAuthentication",
     ],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
-    "DEFAULT_THROTTLE_RATES": {"auth": "30/min", "location": "30/min", "rides": "60/min", "messages": "60/min"},
+    "DEFAULT_THROTTLE_RATES": {"auth": "30/min", "location": "30/min", "rides": "60/min", "messages": "60/min", "support": "30/min", "coupons": "30/min"},
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": 20,
     "TEST_REQUEST_DEFAULT_FORMAT": "json",
@@ -145,6 +147,14 @@ SECURE_SSL_REDIRECT = os.environ.get("DJANGO_SECURE_SSL_REDIRECT", "False").lowe
 SECURE_CONTENT_TYPE_NOSNIFF = True
 SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
 X_FRAME_OPTIONS = "DENY"
+CSRF_FAILURE_VIEW = "webapp.errors.csrf_failure"
+
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {"request_console": {"class": "logging.StreamHandler"}},
+    "loggers": {"nori.requests": {"handlers": ["request_console"], "level": "WARNING", "propagate": False}},
+}
 
 REDIS_URL = os.environ.get("REDIS_URL", "")
 CHANNEL_LAYERS = {

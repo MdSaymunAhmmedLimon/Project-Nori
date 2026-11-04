@@ -70,6 +70,21 @@ class OperationsTests(TestCase):
                 self.assertContains(response, "Driver approvals")
                 self.assertIn("no-store", response.headers["Cache-Control"])
 
+    def test_trip_table_shows_agreed_discounted_fare_and_separate_payment_status(self):
+        from payments.models import Payment
+        from rides.models import PromoCode, PromoUsage
+
+        ride = self.ride()
+        promo = PromoCode.objects.create(code="SAVE25", discount_flat=25)
+        PromoUsage.objects.create(promo=promo, rider=self.rider, ride=ride, discount_applied=25, code_snapshot=promo.code)
+        Payment.objects.create(ride=ride, amount=125, platform_fee="18.75", currency="BDT", method="CASH", status="PENDING")
+        response = self.client.get("/operations/rides/")
+        self.assertContains(response, "BDT 125.00")
+        self.assertContains(response, "Saved BDT 25.00")
+        self.assertContains(response, "Awaiting payment")
+        self.assertContains(response, 'scope="col"')
+        self.assertNotContains(response, "BDT 150.00")
+
     def test_only_staff_can_access_management_and_permissions_control_changes(self):
         self.client.force_login(self.rider)
         self.assertEqual(self.client.get(self.detail).status_code, 403)

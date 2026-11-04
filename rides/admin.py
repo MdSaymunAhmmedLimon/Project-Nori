@@ -45,7 +45,7 @@ class SurgePricingRuleAdmin(admin.ModelAdmin):
 
 
 @admin.register(PromoCode)
-class PromoCodeAdmin(admin.ModelAdmin):
+class PromoCodeAdmin(ReadOnlyAdmin):
     list_display = ("code", "discount_percent", "discount_flat", "min_fare", "uses", "max_uses", "is_active", "expires_at")
     list_filter = ("is_active",)
     search_fields = ("code", "description")

@@ -336,8 +336,6 @@ input[type=file]::file-selector-button { border: 0; border-radius: 6px; padding:
 .fare-box { border-top: 1px solid var(--line); margin-top: 22px; }
 #quote-result:focus-visible { outline: 2px solid #a1bd98; outline-offset: 8px; border-radius: 10px; }
 button[aria-busy=true] { opacity: .65; cursor: progress; }
-button[aria-busy=true]::after { content: ''; width: 12px; height: 12px; flex-shrink: 0; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: nori-spin .7s linear infinite; display: inline-block; margin-left: 6px; }
-@keyframes nori-spin { to { transform: rotate(360deg); } }
 .safety-dialog { width: min(470px, calc(100% - 32px)); padding: 28px; color: var(--ink); border: 1px solid var(--line); border-radius: 22px; box-shadow: 0 24px 100px #102e2930; max-height: calc(100dvh - 40px); overflow-y: auto; }
 .safety-dialog::backdrop { background: #102e2966; backdrop-filter: blur(4px); }
 .safety-dialog h2 { font-size: 28px; margin: 10px 0; }
@@ -476,10 +474,6 @@ button[aria-busy=true]::after { content: ''; width: 12px; height: 12px; flex-shr
   .booking-reassurance { font-size: 9px; }
   .safety-dialog { padding: 22px; }
 }
-@media (prefers-reduced-motion: reduce) {
-  button[aria-busy=true]::after { animation: none; }
-}
-
 /* Demo wallet and payment review */
 .wallet-layout { display: grid; grid-template-columns: minmax(280px, 380px) minmax(0, 1fr); gap: 24px; align-items: start; }
 .wallet-card { color: #fff; background: linear-gradient(125deg, #123e34, #286749); border-radius: 22px; padding: 28px; overflow: hidden; position: relative; }

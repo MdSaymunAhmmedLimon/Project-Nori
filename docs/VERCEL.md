@@ -1,5 +1,12 @@
 # Deploy Nori to Vercel
 
+## Updating the existing deployment
+
+The repository is already connected to the `project-nori` Vercel project.
+Keep that project and its existing data services. Start with
+[the release guide](RELEASE.md) for the current migrations, verification,
+private document storage, and production checks. A new project is not needed.
+
 ## Performance update
 
 The API now batches trip, stop, vehicle, rating, and sender reads; the dashboard
@@ -167,8 +174,9 @@ verification link. The local installation cannot sign into your account for you.
 On another machine without these local tools, install Node.js and use
 `npx vercel@latest` in place of `python scripts/vercel.py` (CLI 50.38.0 or newer).
 
-`scripts/vercel_build.py` runs Django's production checks, verifies Redis, and
-applies database migrations. Failed service connections stop the build. The
+`scripts/vercel_build.py` runs Django's production checks, rejects missing
+migration files, verifies Redis, applies database migrations, and checks that
+none remain pending. Failed service connections stop the build. The
 Django preset then runs `collectstatic`. Migration changes must remain compatible
 with the previous deployment while Vercel switches traffic. HSTS preloading is
 deliberately disabled; only that optional deployment warning is silenced.
@@ -181,8 +189,9 @@ a Vercel function. WebSockets depend on the project's Vercel feature availabilit
 and platform limits; polling continues if a socket cannot connect.
 
 After deployment, verify `/`, `/login/`, `/static/webapp/style.css`, and `/health/`.
-The health endpoint returns HTTP 200 with `{"status":"ok"}` when PostgreSQL is
-reachable. Create a staff account using `manage.py createsuperuser` with
+The health endpoint returns HTTP 200 with `{"status":"ok"}` when PostgreSQL and
+Redis respond successfully. `/health/live/` checks the process independently of
+those services. Create a staff account using `manage.py createsuperuser` with
 `DJANGO_SETTINGS_MODULE=ride_sharing_app.vercel_settings` and the same hosted
 service environment variables loaded securely in the shell. Then verify rider
 registration, driver approval, and the complete trip workflow.

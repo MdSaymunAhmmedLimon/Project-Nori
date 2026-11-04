@@ -9,6 +9,8 @@ def workspace_access(request):
     permissions = set(PERMISSIONS) if user.is_superuser else user.get_all_permissions()
     legacy = user.is_active and user.is_staff
     access = {
+        "coupons": "rides.view_promocode" in permissions,
+        "tickets": "supportdesk.view_ticket" in permissions,
         "overview": legacy or "accounts.view_operations" in permissions,
         "drivers": legacy or "drivers.view_driverprofile" in permissions,
         "users": legacy or "accounts.view_user" in permissions,

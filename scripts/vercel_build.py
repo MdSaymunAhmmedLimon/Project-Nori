@@ -6,16 +6,18 @@ import secrets
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-os.environ["DJANGO_SETTINGS_MODULE"] = "ride_sharing_app.vercel_settings"
 
 
 def main():
+    os.environ["DJANGO_SETTINGS_MODULE"] = "ride_sharing_app.vercel_settings"
     import django
     from django.core.cache import cache
     from django.core.management import call_command
 
     django.setup()
     call_command("check", deploy=True, fail_level="WARNING")
+    # Missing migration files must fail the build before changing the database.
+    call_command("makemigrations", check=True, dry_run=True, interactive=False)
     # A build must not succeed with a broken shared authentication cache.
     key = f"nori:deployment-check:{secrets.token_hex(16)}"
     try:
@@ -25,6 +27,7 @@ def main():
     finally:
         cache.delete(key)
     call_command("migrate", interactive=False)
+    call_command("migrate", check=True, interactive=False)
     # The Django framework preset runs collectstatic and publishes to the CDN.
 
 

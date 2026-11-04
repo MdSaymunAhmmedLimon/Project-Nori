@@ -2,11 +2,12 @@
 {% block head %}<link rel="stylesheet" href="{% static 'vendor/leaflet/leaflet.css' %}">{% endblock %}
 {% block body_class %}home-page{% endblock %}
 {% block content %}
-<section class="hero wrap{% if user.is_authenticated %} hero-with-riders{% endif %}">
+<section class="hero wrap">
+  <div class="hero-atmosphere" aria-hidden="true"><span></span><span></span></div>
   <div class="hero-copy">
-    <div class="eyebrow hero-kicker"><span class="status-dot"></span> EVERYDAY JOURNEYS, REIMAGINED</div>
-    <h1>Life moves.<br><em>Go with Nori.</em></h1>
-    <p class="hero-description">From your first meeting to your last stop.<br>Go where life takes you, with a ride that fits.</p>
+    <div class="eyebrow hero-kicker"><span class="status-dot"></span> BUILT AROUND YOUR EVERYDAY</div>
+    <h1>Your next ride.<br><em>Made simple.</em></h1>
+    <p class="hero-description">A quick commute or a carefully planned day.<br>Choose your ride, see your fare, and go with Nori.</p>
     <div class="home-booking-card">
       <div class="home-booking-title">{% include 'webapp/icon.html' with name='ride' %}<strong>Your next ride starts here</strong></div>
       <a class="destination-prompt" href="{% url 'webapp:dashboard' %}"><span class="location-dot destination"></span><span>Where are you going?</span>{% include 'webapp/icon.html' with name='arrow' %}</a>
@@ -21,7 +22,6 @@
     <div class="home-map-card"><div class="home-map-vehicle">{% include 'webapp/vehicle_art.html' with kind='STANDARD' %}</div><div><span class="eyebrow">MAKE IT YOUR JOURNEY</span><strong>A ride for your everyday.</strong><small>Car or Moto. Now or later.</small></div><a href="{% url 'webapp:dashboard' %}" aria-label="Plan a ride">{% include 'webapp/icon.html' with name='arrow' %}</a></div>
     <span id="home-map-status" role="status" class="home-map-status" hidden>Map unavailable. You can still plan your ride.</span>
   </div>
-  {% if user.is_authenticated %}{% include 'webapp/top_riders.html' %}{% endif %}
 </section>
 <section class="services-section wrap" id="ride-options" aria-labelledby="services-title">
   <div class="section-heading"><div><div class="eyebrow">A RIDE FOR EVERY OCCASION</div><h2 id="services-title">Your plans. Your kind of ride.</h2></div><p>Everyday essentials to a little extra comfort.</p></div>
@@ -32,9 +32,18 @@
     <a class="service-card" href="{% url 'webapp:dashboard' %}?vehicle=XL"><span class="service-tag">ROOM TO UNWIND</span>{% include 'webapp/vehicle_art.html' with kind='XL' %}<h3>Nori XL <span>↗</span></h3><p>A larger ride with space to settle in.</p></a>
   </div>
 </section>
+{% if user.is_authenticated %}<section class="community-section wrap" aria-label="Nori community"><div><div class="eyebrow">GOOD COMPANY, EVERY DAY</div><h2>A city full of journeys.</h2><p>From the morning commute to the long way home. Make your next stop with Nori.</p><a class="plain-link" href="{% url 'webapp:dashboard' %}">Plan your next journey ↗</a></div>{% include 'webapp/top_riders.html' %}</section>{% endif %}
+<section class="how-it-works wrap" aria-labelledby="how-it-works-title">
+  <div class="section-heading"><div><div class="eyebrow">FROM PLANS TO PICKUP</div><h2 id="how-it-works-title">Three steps. One easy journey.</h2></div><a class="plain-link" href="{% url 'supportdesk:home' %}">Explore Help &amp; support ↗</a></div>
+  <ol class="journey-steps">
+    <li><span aria-hidden="true">01</span><h3>Make it your route</h3><p>Set your pickup and destination. Add stops along the way, or schedule a ride for later.</p></li>
+    <li><span aria-hidden="true">02</span><h3>Know before you go</h3><p>Choose a vehicle and review your fare and payment method before you confirm.</p></li>
+    <li><span aria-hidden="true">03</span><h3>Stay in the loop</h3><p>Once matched, see your driver and vehicle, follow trip updates, and share your journey.</p></li>
+  </ol>
+</section>
 <section class="home-confidence wrap"><div class="confidence-icon">{% include 'webapp/icon.html' with name='shield' %}</div><div><div class="eyebrow">THOUGHTFUL FROM PICKUP TO DROP-OFF</div><h2>A little peace of mind goes a long way.</h2><p>Know your driver and vehicle, share your live trip, and keep trusted contacts close. Your safety tools travel with you.</p></div><a class="button secondary" href="{% url 'webapp:dashboard' %}">Get started {% include 'webapp/icon.html' with name='arrow' %}</a></section>
 <section class="driver-banner wrap"><div><div class="eyebrow">TAKE THE WHEEL</div><h2>Your time. Your route.<br>A new way to earn.</h2><p>Create your driver profile and make your next move.</p></div><a class="button light" href="{% url 'webapp:register' %}?role=driver">Become a driver <span aria-hidden="true">↗</span></a></section>
-<footer class="wrap footer"><a class="brand" href="{% url 'webapp:home' %}">nori.</a><span>© 2026 Nori. Built for everyday journeys.</span><a href="{% url 'webapp:login' %}">Your account ↗</a></footer>
+<footer class="wrap footer"><a class="brand" href="{% url 'webapp:home' %}">nori.</a><span>© {% now 'Y' %} Nori. Built for everyday journeys.</span><nav class="footer-links" aria-label="Footer navigation"><a href="{% url 'supportdesk:home' %}">Help &amp; support</a><a href="{% url 'webapp:register' %}?role=driver">Drive with Nori</a><a href="{% url 'webapp:dashboard' %}">Your account ↗</a></nav></footer>
 {{ public_map|json_script:"public-map-config" }}
 {% endblock %}
 {% block scripts %}<script src="{% static 'vendor/leaflet/leaflet.js' %}" defer></script><script src="{% static 'webapp/home.js' %}" defer></script>{% endblock %}

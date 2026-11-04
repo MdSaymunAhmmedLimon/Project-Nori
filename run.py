@@ -24,7 +24,7 @@ def main():
     use_project_python(create=True)
     os.chdir(ROOT)
     required = ("django", "rest_framework", "rest_framework_simplejwt", "psycopg", "dotenv",
-                "channels", "daphne", "channels_redis", "stripe", "whitenoise")
+                "channels", "daphne", "channels_redis", "stripe", "whitenoise", "PIL")
     if any(importlib.util.find_spec(module) is None for module in required):
         print("Installing the project's dependencies...", flush=True)
         subprocess.run([sys.executable, "-m", "pip", "install", "-r", str(ROOT / "requirements.txt")], check=True)

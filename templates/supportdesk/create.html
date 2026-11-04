@@ -1,0 +1,5 @@
+{% extends 'supportdesk/base.html' %}
+{% block support_content %}
+<div class="page-heading support-title"><div><span class="eyebrow">A CONVERSATION STARTS HERE</span><h1>Tell us what happened.</h1><p class="muted">Give us the details once. Keep every update in your request.</p></div></div>
+<div class="support-columns"><article class="panel support-form"><h2>Create a request</h2><form method="post">{% csrf_token %}{{ form.as_p }}<button class="button" type="submit">Send request ↗</button></form></article><aside class="support-aside"><article class="panel"><h2>What happens next</h2><ol class="support-steps"><li><strong>Request received</strong><span>A reference number keeps everything together.</span></li><li><strong>Team review</strong><span>Follow the status here and receive in-app notifications for replies.</span></li><li><strong>A clear outcome</strong><span>Reply with more information, or reopen a resolved request if you still need help.</span></li></ol></article><p class="support-footnote">Include useful trip details. Keep passwords, payment card numbers and security answers out of messages.</p></aside></div>
+{% endblock %}

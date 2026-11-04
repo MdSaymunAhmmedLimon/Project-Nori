@@ -1,0 +1,25 @@
+/* Self-contained recovery UI; local fonts are optional, with system fallbacks. */
+:root { color-scheme: dark; font-family: var(--font-body, "Segoe UI", system-ui, sans-serif); color: #edf2f7; background: #0c1421; }
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; }
+a { color: #8de3cd; text-underline-offset: 4px; transition: color .2s ease, background-color .2s ease, border-color .2s ease, box-shadow .2s ease; }
+header { padding: 24px max(24px, 5vw); border-bottom: 1px solid #253247; display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+header > span, footer { color: #9facbe; font-size: 12px; }
+.brand { display: flex; align-items: center; gap: 10px; color: #edf2f7; text-decoration: none; font-size: 27px; font-weight: 750; letter-spacing: -1px; }
+.brand span { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 10px; color: #0c2824; background: #8de3cd; }
+main { width: min(640px, calc(100% - 40px)); margin: auto; padding: 64px 0; text-align: center; }
+.error-symbol { font-size: clamp(80px, 17vw, 120px); font-weight: 750; letter-spacing: -.07em; line-height: 1; color: #3e576e; margin-bottom: 36px; }
+.eyebrow { font-size: 11px; font-weight: 600; letter-spacing: .16em; color: #8de3cd; }
+h1 { font-size: clamp(30px, 5vw, 42px); letter-spacing: -.04em; line-height: 1.15; }
+.description { color: #b0becf; font-size: 16px; line-height: 1.8; max-width: 520px; margin: 0 auto 32px; }
+nav { display: flex; justify-content: center; flex-wrap: wrap; gap: 12px; }
+.button { display: inline-flex; justify-content: center; gap: 24px; padding: 14px 20px; border-radius: 10px; background: #8de3cd; color: #102b26; font-size: 14px; font-weight: 650; text-decoration: none; border: 1px solid #8de3cd; }
+.button:hover { background: #b6f0e0; }
+.button.secondary { background: #142132; color: #edf2f7; border-color: #3c4f66; }
+.help { font-size: 13px; color: #b0becf; margin: 28px 0; }
+.reference { display: grid; gap: 8px; padding-top: 24px; border-top: 1px solid #253247; font-size: 11px; color: #9facbe; }
+code { overflow-wrap: anywhere; font-size: 12px; user-select: all; }
+footer { text-align: center; padding: 24px; }
+a:focus-visible { outline: 3px solid #8de3cd; outline-offset: 5px; }
+@media (max-width: 560px) { header > span { display: none; } main { padding-block: 40px; } }
+@media (prefers-reduced-motion: reduce) { a { transition: none; } }

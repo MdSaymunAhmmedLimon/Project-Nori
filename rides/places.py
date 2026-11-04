@@ -5,6 +5,7 @@ import urllib.parse
 import urllib.request
 import json
 from decimal import Decimal
+from django.conf import settings
 from django.db.models import Q
 
 
@@ -274,7 +275,7 @@ def search_places(query="", user=None, limit=12):
                     results.append(lm)
 
     # 3. If query has at least 3 characters and we have few results, try Nominatim fallback
-    if clean_q and len(clean_q) >= 3 and len(results) < 3:
+    if clean_q and len(clean_q) >= 3 and len(results) < 3 and getattr(settings, "PLACE_SEARCH_EXTERNAL_ENABLED", True):
         try:
             url = f"https://nominatim.openstreetmap.org/search?format=json&limit=3&q={urllib.parse.quote(query)}"
             req = urllib.request.Request(url, headers={"User-Agent": "NoriRideSharing/1.0"})

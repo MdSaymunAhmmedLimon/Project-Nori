@@ -1,0 +1,79 @@
+/* Shared finishing details, using the existing Nori surface and motion tokens. */
+:root { --surface-raised: #172639; --line-soft: #243245; }
+body { text-rendering: optimizeLegibility; }
+.data-table .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+h1, h2, .page-heading p { text-wrap: balance; }
+.panel, .auth-card, .help-card { box-shadow: 0 1px 0 #ffffff04 inset, 0 8px 28px #00000012; }
+.page-heading { gap: 20px; }
+.page-heading .eyebrow { margin-bottom: 10px; }
+.page-heading p { max-width: 62ch; line-height: 1.65; }
+.metric strong, .stat-card strong, .ops-amount, .receipt-total, .data-number { font-variant-numeric: tabular-nums; }
+.ops-nav, .support-nav { scrollbar-width: thin; }
+.ops-nav { position: relative; }
+.ops-nav a, .support-nav a { position: relative; }
+.ops-nav a[aria-current="page"], .support-nav a[aria-current="page"] { box-shadow: inset 0 -2px var(--accent); }
+.ops-filters { background: linear-gradient(115deg, var(--surface), #152539); border-color: var(--line); }
+.ops-filters input, .ops-filters select { margin-bottom: 0; }
+.ops-filters label { font-size: 12px; font-weight: 600; color: var(--muted); }
+.data-summary { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 20px; margin: 24px 0 12px; font-size: 12px; color: var(--muted); }
+.data-summary strong { color: var(--ink); font-weight: 600; }
+.data-summary p { margin: 0; }
+.data-summary .data-filter { color: var(--accent); overflow-wrap: anywhere; }
+.data-scroll-hint { display: none; }
+.operations .data-table-region { padding: 0; max-height: 72vh; overflow: auto; scrollbar-width: thin; scrollbar-color: #45596e transparent; overscroll-behavior-inline: contain; }
+.operations .data-table { width: 100%; border-collapse: separate; border-spacing: 0; text-align: left; }
+.operations .data-table th { position: sticky; top: 0; z-index: 1; background: #192b40; color: #b9c8d9; padding: 16px 20px; font-size: 10px; letter-spacing: .09em; text-transform: uppercase; border-bottom: 1px solid #394c60; }
+.operations .data-table td { padding: 20px; border-bottom: 1px solid var(--line-soft); vertical-align: top; font-size: 13px; line-height: 1.65; }
+.operations .data-table tbody tr:last-child td { border-bottom: 0; }
+.operations .data-table tbody tr:nth-child(even) { background: #ffffff02; }
+.operations .data-table tbody tr { transition: background-color var(--motion-control) ease; }
+.operations .data-table tbody tr:hover, .operations .data-table tbody tr:focus-within { background: var(--surface-raised); }
+.data-table small, .data-secondary { display: block; color: var(--muted); font-size: 11px; margin-top: 5px; }
+.data-table .data-number { text-align: right; white-space: nowrap; }
+.data-table .data-id { font-family: ui-monospace, "Cascadia Code", monospace; font-size: 12px; letter-spacing: .03em; }
+.data-table .data-route { min-width: 180px; max-width: 300px; overflow-wrap: anywhere; }
+.data-route strong { font-weight: 600; }
+.data-route .data-destination { display: block; margin-top: 5px; color: #c3cfdd; }
+.data-route .data-destination::before { content: '↳'; color: var(--accent); margin-right: 9px; }
+.data-table .data-savings { color: var(--accent); }
+.data-table .pill { white-space: nowrap; }
+.data-table .data-empty { padding: 48px 24px; text-align: center; color: var(--muted); }
+.data-empty strong { display: block; color: var(--ink); margin-bottom: 6px; font-size: 16px; }
+.table-scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+.pagination { padding: 18px 0; font-variant-numeric: tabular-nums; }
+.pagination > span { color: var(--muted); font-size: 12px; }
+.pagination [aria-current] { color: var(--ink); }
+form[data-submitting] [type="submit"], form[data-submitting] button:not([type]) { cursor: progress; opacity: .7; }
+.data-table tbody tr { animation: nori-row-in 340ms var(--motion-ease) both; animation-delay: calc(min(var(--row-index, 0), 7) * 25ms); }
+@keyframes nori-row-in { from { opacity: 0; translate: 0 6px; } to { opacity: 1; translate: 0 0; } }
+@keyframes nori-route-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes nori-route-out { to { opacity: 0; } }
+/* Native same-origin navigation keeps URLs, forms, history, and focus behavior. */
+::view-transition-group(root) { animation-duration: 240ms; animation-timing-function: var(--motion-ease); }
+::view-transition-old(root) { animation: nori-route-out 150ms ease both; }
+::view-transition-new(root) { animation: nori-route-in 240ms var(--motion-ease) both; }
+html[data-motion="calm"]::view-transition-new(root) { animation: nori-page-in 150ms ease both; }
+html[data-motion="calm"] .data-table tbody tr { animation: nori-page-in 150ms ease both; }
+html[data-motion="off"]::view-transition-group(*), html[data-motion="off"]::view-transition-old(*), html[data-motion="off"]::view-transition-new(*) { animation: none !important; }
+@media (max-width: 760px) {
+  .ops-nav { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; padding: 8px; scroll-snap-type: x proximity; }
+  .ops-nav a { flex: 0 0 auto; white-space: nowrap; scroll-snap-align: center; }
+  .data-scroll-hint { display: inline; font-size: 11px; }
+  .data-summary { align-items: flex-start; }
+  .operations .data-table th, .operations .data-table td { padding: 14px 16px; }
+  .operations .data-table-region { max-height: 78vh; }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}
+@media print {
+  .operations .data-table-region { max-height: none; overflow: visible; }
+  .operations .data-table th { position: static; }
+}
+
+/* Keep keyboard focus above the mobile workspace's fixed navigation. */
+@media (max-width: 700px) {
+  html:has(.dashboard-page) { scroll-padding-block: 80px calc(94px + env(safe-area-inset-bottom)); }
+  .dashboard-page :is(a, button, input, select, textarea, summary, [tabindex]) { scroll-margin-block: 8px; }
+  .dashboard-page .developer-footer { margin-bottom: calc(94px + env(safe-area-inset-bottom)); }
+}

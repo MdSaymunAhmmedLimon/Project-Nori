@@ -15,6 +15,7 @@ from .models import (
     RideEvent, RideMessage, RideOffer, RideQuote, RideStop, RideTip,
     SavedPlace, ScheduledRide, SOSAlert, TripShareToken, UserBadge,
 )
+from .preferences import RidePreferencesSerializer
 
 _UNSET = object()
 
@@ -93,6 +94,7 @@ class QuoteSerializer(serializers.ModelSerializer):
 
 
 class RequestRideSerializer(WritableFieldsOnlyMixin, serializers.Serializer):
+    ride_preferences = RidePreferencesSerializer(required=False)
     quote_id = serializers.UUIDField()
     request_id = serializers.UUIDField()
     payment_method = serializers.ChoiceField(choices=Ride.PaymentMethod.choices, default="CASH")
@@ -129,6 +131,8 @@ class EventSerializer(serializers.ModelSerializer):
 
 
 class RideSerializer(serializers.ModelSerializer):
+    fare_summary = serializers.SerializerMethodField()
+    ride_preferences = serializers.SerializerMethodField()
     quote = QuoteSerializer(read_only=True)
     driver = serializers.SerializerMethodField()
     rider = serializers.SerializerMethodField()
@@ -142,10 +146,22 @@ class RideSerializer(serializers.ModelSerializer):
         model = Ride
         fields = (
             "id", "request_id", "status", "quote", "rider", "driver", "payment_method", "payment",
-            "cancellation_fee", "cancellation_reason", "verification_pin", "ride_preferences",
+            "cancellation_fee", "cancellation_reason", "verification_pin", "ride_preferences", "fare_summary",
             "carbon_emissions_kg", "tip", "created_at", "updated_at",
             "accepted_at", "arrived_at", "started_at", "completed_at", "cancelled_at", "events", "ratings",
         )
+
+    def get_fare_summary(self, ride):
+        from .fares import fare_summary
+        return fare_summary(ride)
+
+    def get_ride_preferences(self, ride):
+        request = self.context.get("request")
+        user = getattr(request, "user", None) if request else self.context.get("user")
+        if user and user.is_authenticated:
+            if user.pk == ride.rider_id or (user.pk == ride.driver_id and ride.status in ASSIGNED_STATUSES):
+                return ride.ride_preferences
+        return {}
 
     def get_verification_pin(self, ride):
         request = self.context.get("request")
@@ -160,7 +176,7 @@ class RideSerializer(serializers.ModelSerializer):
         return None
 
 
-    def person(self, user, *, contact=False, average_rating=_UNSET):
+    def person(self, user, *, contact=False, photo=False, average_rating=_UNSET):
         if not user:
             return None
         if average_rating is _UNSET:
@@ -169,14 +185,21 @@ class RideSerializer(serializers.ModelSerializer):
                 "rating": average_rating}
         if contact:
             data["phone_number"] = user.phone_number
+            if photo:
+                data["profile_photo"] = user.profile_photo
         return data
 
+    def participant_photo(self, ride):
+        request = self.context.get("request")
+        viewer = getattr(request, "user", None) if request else self.context.get("user")
+        return bool(viewer and viewer.is_authenticated and viewer.pk in {ride.rider_id, ride.driver_id})
+
     def get_rider(self, ride):
-        return self.person(ride.rider, contact=ride.status in ASSIGNED_STATUSES,
+        return self.person(ride.rider, contact=ride.status in ASSIGNED_STATUSES, photo=self.participant_photo(ride),
                            average_rating=getattr(ride, "rider_average_rating", _UNSET))
 
     def get_driver(self, ride):
-        data = self.person(ride.driver, contact=ride.status in ASSIGNED_STATUSES,
+        data = self.person(ride.driver, contact=ride.status in ASSIGNED_STATUSES, photo=self.participant_photo(ride),
                            average_rating=getattr(ride, "driver_average_rating", _UNSET))
         if data is None:
             return None
@@ -206,15 +229,24 @@ class RideSerializer(serializers.ModelSerializer):
 
 
 class OfferSerializer(serializers.ModelSerializer):
+    fare_summary = serializers.SerializerMethodField()
     quote = QuoteSerializer(source="ride.quote", read_only=True)
     ride_id = serializers.UUIDField(read_only=True)
 
     class Meta:
         model = RideOffer
-        fields = ("id", "ride_id", "distance_km", "expires_at", "quote")
+        fields = ("id", "ride_id", "distance_km", "expires_at", "quote", "fare_summary")
+
+    def get_fare_summary(self, offer):
+        from .fares import fare_summary
+        totals = fare_summary(offer.ride)
+        totals.pop("coupon_code")
+        return totals
 
 
 class ScheduleRideInputSerializer(WritableFieldsOnlyMixin, serializers.Serializer):
+    promo_code = serializers.CharField(max_length=20, required=False, allow_blank=True, default="")
+    ride_preferences = RidePreferencesSerializer(required=False)
     quote_id = serializers.UUIDField()
     payment_method = serializers.ChoiceField(choices=Ride.PaymentMethod.choices, default="CASH")
     scheduled_for = serializers.DateTimeField()
@@ -227,17 +259,32 @@ class RescheduleRideInputSerializer(WritableFieldsOnlyMixin, serializers.Seriali
 
 
 class ScheduledRideSerializer(serializers.ModelSerializer):
+    fare_summary = serializers.SerializerMethodField()
     quote = QuoteSerializer(read_only=True)
 
     class Meta:
         model = ScheduledRide
-        fields = ("id", "quote", "payment_method", "scheduled_for", "ride", "cancelled_at", "created_at")
+        fields = ("id", "quote", "payment_method", "scheduled_for", "ride_preferences", "ride", "cancelled_at", "created_at", "fare_summary")
         read_only_fields = ("id", "ride", "cancelled_at", "created_at")
+
+    def get_fare_summary(self, booking):
+        from .fares import fare_summary
+        return fare_summary(booking)
 
 
 class PromoValidateSerializer(WritableFieldsOnlyMixin, serializers.Serializer):
     code = serializers.CharField(max_length=20)
-    fare = serializers.DecimalField(max_digits=10, decimal_places=2, min_value=Decimal("0.01"))
+    quote_id = serializers.UUIDField(required=False)
+    fare = serializers.DecimalField(max_digits=10, decimal_places=2, min_value=Decimal("0.01"), required=False)
+
+    def validate(self, data):
+        if ("quote_id" in data) == ("fare" in data):
+            raise serializers.ValidationError("Provide a quote_id, or a fare for an estimate.")
+        return data
+
+
+class CouponClaimSerializer(WritableFieldsOnlyMixin, serializers.Serializer):
+    code = serializers.CharField(max_length=20)
 
 
 
@@ -298,6 +345,7 @@ class RideTipSerializer(serializers.ModelSerializer):
 
 class RideMessageInputSerializer(WritableFieldsOnlyMixin, serializers.Serializer):
     content = serializers.CharField(max_length=500)
+    request_id = serializers.UUIDField(required=False)
 
 
 class RideMessageSerializer(serializers.ModelSerializer):

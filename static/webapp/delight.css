@@ -1,0 +1,152 @@
+/* Decorative finishes only. Existing controls, layouts, and data stay native. */
+:root {
+  --material-grain: url('./material-grain.svg');
+  --surface-contact: 0 1px 2px #0000002b, 0 8px 24px #0000001c;
+  --surface-light: inset 0 1px 0 #f2eee30f;
+}
+[data-appearance="3d"] .workspace-main {
+  background:
+    radial-gradient(ellipse 680px 360px at 90% 0, #9aabca0c, transparent 75%),
+    radial-gradient(ellipse 560px 460px at 0 180px, #91c9b712, transparent 75%), var(--paper);
+}
+[data-appearance="3d"] .home-page {
+  background:
+    radial-gradient(ellipse 800px 650px at 0 140px, #91c9b718, transparent 75%),
+    radial-gradient(ellipse 700px 600px at 100% 300px, #a5b4ce10, transparent 75%), var(--paper);
+}
+@supports (background-clip: text) {
+  [data-appearance="3d"] .home-page .hero h1 em {
+    background: linear-gradient(110deg, #b6ecd9 15%, #c5dfdf 65%, #d9d4e7);
+    background-clip: text; color: transparent;
+  }
+}
+
+/* Screen-only glass leaves receipts and other printed panels on white paper. */
+@media screen {
+  [data-appearance="3d"] :is(.panel, .home-booking-card, .auth-card, .help-card, .coupon-card) {
+    background: var(--material-grain), linear-gradient(140deg, #f2eee306, transparent 55%), var(--surface);
+    border-color: #b3c6d02b;
+    box-shadow: var(--surface-light), var(--surface-contact);
+  }
+}
+[data-appearance="3d"] :is(.service-card, .journey-shortcuts button, .wallet-card) {
+  position: relative; isolation: isolate; overflow: hidden;
+}
+[data-appearance="3d"] :is(.service-card, .journey-shortcuts button, .wallet-card)::before {
+  content: ''; position: absolute; inset: 0; z-index: -1;
+  border-radius: inherit; pointer-events: none;
+  background: linear-gradient(110deg, transparent 30%, #f2eee30e 48%, #d8ebe809 54%, transparent 72%);
+  transform: translateX(-110%); opacity: 0;
+}
+@keyframes nori-light-sweep {
+  0% { transform: translateX(-110%); opacity: 0; }
+  15%, 65% { opacity: 1; }
+  100% { transform: translateX(110%); opacity: 0; }
+}
+@media (hover: hover) and (pointer: fine) {
+  html[data-motion="cinematic"] :is(.service-card, .journey-shortcuts button, .wallet-card):hover::before {
+    animation: nori-light-sweep 850ms var(--motion-ease) both;
+  }
+}
+html[data-motion="cinematic"] :is(.service-card, .journey-shortcuts button):focus-visible::before,
+html[data-motion="cinematic"] .journey-shortcuts button[data-floating-press]::before {
+  animation: nori-light-sweep 850ms var(--motion-ease) both;
+}
+
+/* Each vehicle gets a small showroom pool of light and a matching selection. */
+.service-card, .vehicle-option { --ride-light: #a8e8e2; --ride-wash: #a8e8e21a; }
+.service-card[href*="vehicle=MOTO"], .vehicle-option:has(input[value="MOTO"]) { --ride-light: #98efc6; --ride-wash: #98efc61a; }
+.service-card[href*="vehicle=COMFORT"], .vehicle-option:has(input[value="COMFORT"]) { --ride-light: #c6b6ff; --ride-wash: #c6b6ff1e; }
+.service-card[href*="vehicle=XL"], .vehicle-option:has(input[value="XL"]) { --ride-light: #f2d39f; --ride-wash: #f2d39f1a; }
+[data-appearance="3d"] .service-card:nth-child(n) {
+  background:
+    var(--material-grain),
+    radial-gradient(ellipse at 50% 42%, var(--ride-wash), transparent 65%),
+    linear-gradient(145deg, #20303e, #141e2c);
+  border-color: #c3d4eb29;
+  box-shadow: var(--surface-light), var(--surface-contact);
+}
+[data-appearance="3d"] .service-card .vehicle-art,
+[data-appearance="3d"] .vehicle-option > span .vehicle-art {
+  border-radius: 50%;
+  background: radial-gradient(ellipse 46% 16% at 50% 85%, var(--ride-wash) 25%, transparent 100%);
+}
+[data-appearance="3d"] .service-card h3 > span {
+  color: var(--ride-light); background: var(--ride-wash); border-color: var(--ride-light);
+}
+[data-appearance="3d"] .vehicle-option > span {
+  background: radial-gradient(ellipse at 50% 25%, var(--ride-wash), transparent 75%), #101c30;
+}
+[data-appearance="3d"] .vehicle-option input:checked + span {
+  border-color: var(--ride-light);
+  background: radial-gradient(ellipse at 50% 20%, var(--ride-wash), transparent 80%), #1a2d40;
+  box-shadow: inset 0 1px 0 #ffffff15, 0 0 0 1px var(--ride-light), 0 3px 8px #00000028;
+}
+[data-appearance="3d"] .vehicle-option input:checked + span strong { color: var(--ride-light); }
+
+/* The wallet's finish is decorative; its balance and demo-credit label remain
+   real text on an opaque, high-contrast surface. */
+[data-appearance="3d"] .wallet-card {
+  background:
+    var(--material-grain),
+    radial-gradient(ellipse at 0 0, #a4d8c91e, transparent 60%),
+    radial-gradient(ellipse at 100% 100%, #b5a5d71f, transparent 65%),
+    linear-gradient(125deg, #243e43, #1b2e40 52%, #333148);
+  border: 1px solid #a9ded04a;
+  box-shadow: inset 0 1px 0 #ffffff22, 0 16px 40px #00000026;
+}
+[data-appearance="3d"] .wallet-card::after {
+  width: 230px; height: 230px; right: -100px; top: -55px; z-index: -1;
+  border: 1px solid #c6b6ff40;
+  box-shadow: 0 0 0 22px #c6b6ff07, 0 0 0 44px #8de3cd06, 0 0 0 66px #c6b6ff05;
+}
+[data-appearance="3d"] .wallet-brand { color: #c7f9e9; }
+[data-appearance="3d"] .wallet-card-footer { border-top-style: dashed; }
+
+/* A ticket edge and perforation frame the real fare; no invented booking data. */
+[data-appearance="3d"] .fare-box {
+  position: relative;
+  background:
+    var(--material-grain),
+    radial-gradient(ellipse at 100% 0, #a794ff18, transparent 45%),
+    linear-gradient(150deg, #18313b, #121e31 65%);
+  border-color: #8de3cd55;
+  box-shadow: inset 0 3px 0 #8de3cd70, 0 12px 30px #00000024;
+}
+[data-appearance="3d"] .fare-box > .fare-meta {
+  position: relative; padding-bottom: 20px; margin-bottom: 20px;
+  border-bottom: 1px dashed #9bcac85c;
+}
+[data-appearance="3d"] .fare-box > .fare-meta::before,
+[data-appearance="3d"] .fare-box > .fare-meta::after {
+  content: ''; position: absolute; bottom: -7px;
+  width: 12px; height: 12px; border: 1px solid #8de3cd55;
+  border-radius: 50%; background: var(--surface); pointer-events: none;
+}
+[data-appearance="3d"] .fare-box > .fare-meta::before { left: -29px; }
+[data-appearance="3d"] .fare-box > .fare-meta::after { right: -29px; }
+
+/* A small dotted path visually joins the actual pickup/destination fields. */
+#quote-form > .location-input:has(.location-dot.pickup)::after {
+  content: ''; position: absolute; left: 18px; bottom: -11px; height: 9px;
+  border-left: 1px dashed #a4b2c47a; pointer-events: none;
+}
+[data-appearance="3d"] .service-card .vehicle-art {
+  filter: drop-shadow(0 2px 1px #00000038) drop-shadow(0 7px 5px #00000024);
+}
+
+@media (forced-colors: active) {
+  [data-appearance="3d"] .home-page .hero h1 em { color: CanvasText; background: none; }
+  [data-appearance="3d"] .vehicle-option input:checked + span { outline: 2px solid Highlight; }
+  [data-appearance="3d"] :is(.service-card, .journey-shortcuts button, .wallet-card)::before,
+  [data-appearance="3d"] .wallet-card::after,
+  [data-appearance="3d"] .fare-box > .fare-meta::before,
+  [data-appearance="3d"] .fare-box > .fare-meta::after { display: none; }
+}
+@media print {
+  [data-appearance="3d"] .home-page .hero h1 em { color: inherit; background: none; }
+  [data-appearance="3d"] :is(.service-card, .journey-shortcuts button, .wallet-card)::before,
+  [data-appearance="3d"] .wallet-card::after,
+  [data-appearance="3d"] .fare-box > .fare-meta::before,
+  [data-appearance="3d"] .fare-box > .fare-meta::after { display: none; }
+}

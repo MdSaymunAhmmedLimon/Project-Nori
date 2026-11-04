@@ -1,0 +1,72 @@
+/* Light and depth follow interaction; content and controls keep their layout. */
+.hero { position: relative; isolation: isolate; }
+.hero-atmosphere { position: absolute; inset: 0; overflow: hidden; z-index: -1; pointer-events: none; border-radius: 32px; mask-image: radial-gradient(ellipse at 50% 45%, #000 35%, transparent 76%); }
+.hero-atmosphere > span { position: absolute; inset: 0; opacity: 0; }
+[data-appearance="3d"] .hero-atmosphere > span:first-child {
+  opacity: 1;
+  background: radial-gradient(ellipse at 13% 18%, #84e6cc20, transparent 58%);
+}
+[data-appearance="3d"] .hero-atmosphere > span:last-child {
+  opacity: 1;
+  background: radial-gradient(ellipse at 80% 70%, #a99bea1b, transparent 55%);
+}
+@keyframes nori-atmosphere-arrival {
+  from { opacity: 0; transform: translateY(20px) scale(.96); }
+  to { opacity: 1; transform: none; }
+}
+html[data-motion="cinematic"] .hero-atmosphere > span {
+  animation: nori-atmosphere-arrival 1600ms cubic-bezier(.22,1,.36,1) both;
+}
+html[data-motion="cinematic"] .hero-atmosphere > span:last-child { animation-delay: 100ms; }
+
+:is(.service-card, .wallet-card, .home-booking-card, .fare-box) { position: relative; }
+.surface-glow, .fare-glow {
+  position: absolute; inset: 0; border-radius: inherit;
+  pointer-events: none !important; user-select: none; z-index: 1;
+}
+.surface-glow {
+  opacity: 0;
+  background: radial-gradient(240px circle at var(--light-x, 50%) var(--light-y, 50%), #b3f5e827, transparent 72%);
+  box-shadow: inset 0 0 0 1px #c2f8eb33;
+  transition: opacity 240ms ease;
+}
+html[data-motion="cinematic"] [data-light-active] > .surface-glow { opacity: 1; }
+html[data-motion="cinematic"] .service-card .vehicle-art {
+  translate: var(--art-x, 0px) var(--art-y, 0px);
+}
+.fare-glow {
+  border: 1px solid #b7f4e1;
+  box-shadow: inset 0 0 24px #9fe5d51c, 0 0 18px #9fe5d52b;
+}
+.route-glint { pointer-events: none !important; }
+.vehicle-option > span, .trip-title { position: relative; }
+.vehicle-halo, .journey-flare {
+  position: absolute; pointer-events: none !important; user-select: none;
+  opacity: 0; z-index: 1;
+}
+.vehicle-halo {
+  inset: 0; border-radius: inherit;
+  border: 1px solid var(--ride-light);
+  background: radial-gradient(ellipse at 50% 30%, var(--ride-wash), transparent 72%);
+  box-shadow: inset 0 0 18px var(--ride-wash);
+}
+.journey-flare {
+  left: 0; right: 0; bottom: -7px; height: 2px;
+  transform-origin: left center; border-radius: 50%;
+  background: linear-gradient(90deg, transparent, #95eed3 38%, #d6fff3 70%, transparent);
+  box-shadow: 0 0 12px #95eed375, 0 0 24px #95eed32b;
+}
+.journey-finish {
+  background: linear-gradient(90deg, transparent, #bda8f4 25%, #a3eed4 60%, #f5db9e 85%, transparent);
+  box-shadow: 0 0 14px #bda8f469, 0 0 28px #a3eed440;
+}
+html:not([data-motion="cinematic"]) :is(.surface-glow, .fare-glow, .route-glint, .vehicle-halo, .journey-flare) { display: none; }
+html:not([data-motion="cinematic"]) .service-card .vehicle-art { translate: none; }
+@media (prefers-reduced-motion: reduce) {
+  .hero-atmosphere > span { animation: none !important; }
+  .surface-glow, .fare-glow, .route-glint, .vehicle-halo, .journey-flare { display: none !important; }
+  .service-card .vehicle-art { translate: none !important; }
+}
+@media (forced-colors: active), print {
+  .hero-atmosphere, .surface-glow, .fare-glow, .route-glint, .vehicle-halo, .journey-flare { display: none !important; }
+}

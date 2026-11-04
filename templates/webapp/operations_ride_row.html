@@ -1,0 +1,28 @@
+<tr style="--row-index: {{ forloop.counter0 }}">
+  <td>
+    <span class="data-id">{% if user.is_superuser %}<a href="{% url 'admin:rides_ride_change' ride.pk %}" aria-label="Review trip {{ ride.pk|stringformat:'s'|slice:':8' }}">{{ ride.pk|stringformat:'s'|slice:':8' }}</a>{% else %}{{ ride.pk|stringformat:'s'|slice:':8' }}{% endif %}</span>
+    <small>{{ ride.created_at|date:'M j, Y' }}<br>{{ ride.created_at|date:'H:i T' }}</small>
+  </td>
+  <td class="data-route"><strong>{{ ride.quote.pickup_label }}</strong><span class="data-destination">{{ ride.quote.destination_label }}</span><small>{{ ride.quote.distance_km }} km · {{ ride.quote.estimated_minutes }} min estimated</small></td>
+  <td><strong>{{ ride.rider.username }}</strong><small>Driver: {{ ride.driver.username|default:'Not assigned' }}</small></td>
+  <td>
+    <span class="pill {% if ride.status == 'COMPLETED' %}success{% elif ride.status == 'CANCELLED' %}error{% else %}warning{% endif %}">{{ ride.get_status_display }}</span>
+    {% if ride.status == 'CANCELLED' %}
+      <p class="form-hint">{{ ride.cancellation_reason }}<br>Cancellation fee: {{ ride.quote.currency }} {{ ride.cancellation_fee }}</p>
+    {% elif workspace_access.cancel and ride.status != 'COMPLETED' and ride.status != 'IN_PROGRESS' %}
+      <details class="ops-cancel"><summary>Cancel trip</summary>
+        <p class="form-hint">No cancellation fee. Any demo prepayment returns to the rider's wallet. Both participants are notified.</p>
+        <form method="post" action="{% url 'webapp:operations-ride-cancel' ride.pk %}">{% csrf_token %}
+          <label>Reason<textarea name="reason" maxlength="250" rows="2" required></textarea></label>
+          <label class="confirmation-check"><input type="checkbox" name="confirmed" value="yes" required><span>I reviewed this trip and want to cancel it.</span></label>
+          <button class="button danger small" type="submit">Confirm cancellation</button>
+        </form>
+      </details>
+    {% endif %}
+  </td>
+  <td class="data-number">
+    <strong>{{ ride.agreed_fare.currency }} {{ ride.agreed_fare.total_fare }}</strong>
+    {% if ride.agreed_fare.coupon_code %}<small class="data-savings">Saved {{ ride.agreed_fare.currency }} {{ ride.agreed_fare.discount_applied }}<br>{{ ride.agreed_fare.coupon_code }}</small>{% endif %}
+    {% if ride.payment %}<small>{{ ride.payment.get_status_display }}{% if ride.payment.is_demo %} · Demo{% endif %}</small>{% else %}<small>Agreed fare</small>{% endif %}
+  </td>
+</tr>
