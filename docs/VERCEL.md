@@ -2,6 +2,9 @@
 
 ## Updating the existing deployment
 
+For the failed `e63d894` checks and provisioning error, see the
+[deployment investigation and recovery steps](DEPLOYMENT_INCIDENT_e63d894.md).
+
 The repository is already connected to the `project-nori` Vercel project.
 Keep that project and its existing data services. Start with
 [the release guide](RELEASE.md) for the current migrations, verification,

@@ -3,5 +3,10 @@
   "framework": "django",
   "buildCommand": "python scripts/vercel_build.py",
   "installCommand": "pip install -r requirements.txt",
-  "outputDirectory": "staticfiles"
+  "outputDirectory": "staticfiles",
+  "git": {
+    "deploymentEnabled": {
+      "fix/nori-postgres-ci-e63d894": false
+    }
+  }
 }

@@ -51,7 +51,10 @@ class PrivateDocumentTests(APITestCase):
             self.assertIn("attachment", download["Content-Disposition"])
             self.assertIn("no-store", download["Cache-Control"])
             self.assertEqual(download["X-Content-Type-Options"], "nosniff")
-            download.close()
+            # Exhausting the test client's stream already closes the response.
+            # Closing it twice emits request_finished outside the client's
+            # connection guard and breaks PostgreSQL's test transaction.
+            self.assertTrue(download.closed)
             replaced = self.upload(b"%PDF-1.4\nreplacement")
             self.assertEqual(replaced.data["id"], pk)
             self.assertEqual(DriverDocument.objects.count(), 1)
@@ -67,7 +70,7 @@ class PrivateDocumentTests(APITestCase):
         response = self.client.get(f"/operations/documents/{uploaded['id']}/file/")
         self.assertEqual(response.status_code, 200)
         self.assertIn(b"private document", b"".join(response.streaming_content))
-        response.close()
+        self.assertTrue(response.closed)
 
     def test_invalid_upload_does_not_reset_approval_or_create_documents(self):
         for name, content in (("large.pdf", b"x" * (MAX_DOCUMENT_BYTES + 1)), ("script.html", b"<script>"), ("empty.pdf", b"")):
@@ -106,7 +109,7 @@ class PrivateDocumentTests(APITestCase):
             document = DriverDocument.objects.create(driver=self.driver.driver_profile, doc_type="OTHER", file="legacy.pdf")
             response = self.client.get(f"/api/drivers/documents/{document.pk}/file/")
             self.assertEqual(b"".join(response.streaming_content), b"legacy private file")
-            response.close()
+            self.assertTrue(response.closed)
 
     def test_admin_download_uses_protected_operations_endpoint(self):
         document = DriverDocument.objects.get(pk=self.upload().data["id"])
