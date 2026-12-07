@@ -22,6 +22,7 @@ class VercelBuildTests(SimpleTestCase):
                 call("makemigrations", check=True, dry_run=True, interactive=False),
                 call("migrate", interactive=False),
                 call("migrate", check=True, interactive=False),
+                call("bootstrap_admin"),
             ])
             cache.delete.assert_called_once()
 

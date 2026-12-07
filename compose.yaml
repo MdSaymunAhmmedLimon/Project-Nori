@@ -35,7 +35,7 @@ services:
       retries: 12
   migrate:
     <<: *app
-    command: ["python", "manage.py", "migrate", "--noinput"]
+    command: ["sh", "-c", "python manage.py migrate --noinput && python manage.py bootstrap_admin"]
     restart: "no"
   web:
     <<: *app

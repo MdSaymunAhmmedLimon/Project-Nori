@@ -194,9 +194,9 @@ and platform limits; polling continues if a socket cannot connect.
 After deployment, verify `/`, `/login/`, `/static/webapp/style.css`, and `/health/`.
 The health endpoint returns HTTP 200 with `{"status":"ok"}` when PostgreSQL and
 Redis respond successfully. `/health/live/` checks the process independently of
-those services. Create a staff account using `manage.py createsuperuser` with
-`DJANGO_SETTINGS_MODULE=ride_sharing_app.vercel_settings` and the same hosted
-service environment variables loaded securely in the shell. Then verify rider
+those services. After migrations the build provisions **Saymun** if the database
+has no active superuser. Admin environment variables are optional. Sign in at `/login/` and open
+**Manage administrators** to grant staff status and permissions. Then verify rider
 registration, driver approval, and the complete trip workflow.
 
 References: [Django on Vercel](https://vercel.com/docs/frameworks/full-stack/django),

@@ -356,6 +356,16 @@ class RideMessage(models.Model):
         return f"{self.sender.username} on Ride {str(self.ride_id)[:8]}: {self.content[:30]}"
 
 
+class DriverRideOffer(models.Model):
+    driver = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    origin = models.CharField(max_length=200)
+    destination = models.CharField(max_length=200)
+    departure = models.DateTimeField(db_index=True)
+
+    class Meta:
+        ordering = ["departure", "pk"]
+
+
 class SavedPlace(models.Model):
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="saved_places"

@@ -3,8 +3,10 @@ from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import LoginView
 from django.core.cache import cache
+from django.core.exceptions import PermissionDenied
 from django.db.models import Q, Sum
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_http_methods
@@ -16,6 +18,7 @@ from payments.models import Payment
 from rides.models import ACTIVE_STATUSES, Ride
 
 from .forms import RegistrationForm
+from .ride_offers import RideOfferForm, dashboard_offers, eligible_drivers
 
 
 def auth_limited(request):
@@ -74,6 +77,7 @@ def register(request):
 
 @login_required
 @ensure_csrf_cookie
+@require_http_methods(["GET", "HEAD", "POST"])
 def dashboard(request):
     from accounts.access import dashboard_url
     destination = dashboard_url(request.user)
@@ -85,7 +89,19 @@ def dashboard(request):
         "map": {"tileUrl": settings.MAP_TILE_URL, "attribution": settings.MAP_ATTRIBUTION,
                 "latitude": settings.MAP_CENTER_LATITUDE, "longitude": settings.MAP_CENTER_LONGITUDE},
     }
-    return render(request, "webapp/dashboard.html", {"app_config": config})
+    can_post = request.user.role == "DRIVER" and eligible_drivers().filter(user=request.user).exists()
+    form = RideOfferForm(request.POST if request.method == "POST" else None)
+    if request.method == "POST":
+        if not can_post:
+            raise PermissionDenied
+        if form.is_valid():
+            form.instance.driver = request.user
+            form.save()
+            return redirect(reverse("webapp:dashboard") + "?workspace=personal#ride-offers")
+    return render(request, "webapp/dashboard.html", {
+        "app_config": config, "offers": dashboard_offers(request), "can_post_offer": can_post,
+        "offer_form": form, "offer_places": request.user.saved_places.all(),
+    })
 
 
 @login_required

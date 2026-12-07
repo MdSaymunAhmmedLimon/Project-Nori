@@ -694,7 +694,6 @@
     toast('Route copied. Check the details and get a fresh fare before booking.');
   }
   async function loadSavedPlaces(page = savedPlacesPage) {
-    if (config.user.role !== 'RIDER') return;
     const request = ++savedPlacesRequest;
     const data = await api(`rides/saved-places/?page=${page}`);
     if (request !== savedPlacesRequest) return;
@@ -702,12 +701,13 @@
     const places = data.results;
     for (const selector of ['#saved-places-list', '#booking-saved-places-list']) {
       const list = $(selector);
+      if (!list) continue;
       const canEdit = selector === '#saved-places-list';
       ui.html(list, places.length ? places.map(place => `<article class="saved-place-row">
         <div><strong>${esc(place.label)}</strong><p class="muted">${esc(place.address)}</p></div>
         <div class="saved-place-actions">
-          <button type="button" class="button secondary small" data-place="${place.id}" data-use-place="pickup">Pickup</button>
-          <button type="button" class="button secondary small" data-place="${place.id}" data-use-place="destination">Destination</button>
+          ${config.user.role === 'RIDER' ? `<button type="button" class="button secondary small" data-place="${place.id}" data-use-place="pickup">Pickup</button>
+          <button type="button" class="button secondary small" data-place="${place.id}" data-use-place="destination">Destination</button>` : ''}
           ${canEdit ? `<button type="button" class="plain-link" data-edit-place="${place.id}">Edit</button><button type="button" class="plain-link" data-delete-place="${place.id}">Delete</button>` : ''}
         </div></article>`).join('') : emptyState('No saved places yet.', 'Add home, work, or a favourite stop in My profile, then pick it here in one tap.', '⌂'));
       if (data.previous || data.next) list.innerHTML += `<div class="pagination"><button type="button" class="button secondary small" data-place-page="${page - 1}" ${data.previous ? '' : 'disabled'}>Previous places</button><span>Page ${page}</span><button type="button" class="button secondary small" data-place-page="${page + 1}" ${data.next ? '' : 'disabled'}>Next places</button></div>`;
@@ -731,6 +731,7 @@
       list.querySelectorAll('[data-delete-place]').forEach(button => button.addEventListener('click', () => busy(button, async () => {
         const id = Number(button.dataset.deletePlace);
         await api(`rides/saved-places/${id}/`, {method:'DELETE'});
+        $(`#offer-saved-places option[data-id="${id}"]`)?.remove();
         if (editingPlaceId === id) resetPlaceEditor();
         await loadSavedPlaces(1);
         toast('Saved place deleted.');
@@ -870,6 +871,7 @@
     if (config.user.role === 'DRIVER') {
       const [profile, vehicle] = await Promise.all([api('drivers/profile/', {optional:true}), api('drivers/vehicle/', {optional:true})]);
       state.vehicle = vehicle; setDriverProfile(profile);
+      await loadPanel('#saved-places-list', 'Loading saved places', () => loadSavedPlaces());
       populate($('#driver-profile-form'), profile); populate($('#vehicle-form'), vehicle); populate($('#driver-location-form'), profile);
       $('#vehicle-form').elements.year.max = new Date().getFullYear() + 1;
       $('#driver-profile-form').elements.license_expiry_date.min = new Date().toISOString().slice(0,10);
@@ -1878,7 +1880,15 @@
   });
   onForm('#save-place-form', async (data, form) => {
     const editId = editingPlaceId;
-    await api(editId ? `rides/saved-places/${editId}/` : 'rides/saved-places/', {method:editId ? 'PATCH' : 'POST', data});
+    const place = await api(editId ? `rides/saved-places/${editId}/` : 'rides/saved-places/', {method:editId ? 'PATCH' : 'POST', data});
+    const suggestions = $('#offer-saved-places');
+    if (suggestions) {
+      const option = suggestions.querySelector(`option[data-id="${place.id}"]`) || document.createElement('option');
+      option.dataset.id = place.id;
+      option.value = place.address;
+      option.textContent = place.label;
+      suggestions.append(option);
+    }
     resetPlaceEditor();
     toast(editId ? 'Saved place updated.' : 'Saved place added.');
     await loadSavedPlaces(1);

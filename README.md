@@ -148,11 +148,21 @@ Create your first administrator locally with:
 python manage.py createsuperuser --settings=ride_sharing_app.local_settings
 ```
 
-For a deployed database, use `python manage.py createsuperuser` with its configured
-settings. No default administrator password is installed. A superuser can use
-all dashboard actions; other staff need the matching model's change permission
-(Driver profile, Driver document, User, Payout request, SOS alert, or Lost item),
-assigned under **Advanced settings → Users / Groups**.
+Vercel and Docker Compose provision **Saymun** after migrations when the database
+has no active superuser. The initial credential is stored as a salted Django
+password hash. The default email is a non-deliverable placeholder. Independent
+installations can override the initial credentials through the optional
+`DJANGO_SUPERUSER_*` variables. Redeploying preserves an existing admin password.
+
+Sign in at `/login/` and open **Operations → Manage administrators**. Select an
+existing user, enable **Staff status**, choose the groups or permissions needed
+for their duties, and save. They can then sign in to Operations. Reserve
+**Superuser status** for people who should have full control of the installation.
+
+Approved drivers with a current license can open **Ride offers → Offer a ride**
+on their personal dashboard. They can type each endpoint or choose an address
+saved under **My profile → Saved places**. Upcoming offers appear on personal
+dashboards, with exact saved-address matches (ignoring case) first.
 
 Open **Driver approvals → Review application** to inspect a driver's license,
 vehicle, and documents. Approval requires an active driver account, an unexpired

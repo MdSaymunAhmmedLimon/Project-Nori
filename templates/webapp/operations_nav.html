@@ -10,6 +10,6 @@
   <a href="{% url 'webapp:notification-center' %}" {% if request.resolver_match.url_name == 'notification-center' %}aria-current="page"{% endif %}>Notifications</a>
   {% if workspace_access.tickets %}<a href="{% url 'supportdesk:queue' %}" {% if section == 'tickets' %}aria-current="page"{% endif %}>Support queue</a>{% endif %}
   {% if workspace_access.notify %}<a href="{% url 'webapp:send-notification' %}">Send notification</a>{% endif %}
-  {% if user.is_superuser %}<a href="{% url 'admin:index' %}">Advanced settings ↗</a>{% endif %}
+  {% if user.is_superuser %}<a href="{% url 'admin:accounts_user_changelist' %}">Manage administrators</a><a href="{% url 'admin:index' %}">Advanced settings ↗</a>{% endif %}
 </nav>
 {% for message in messages %}<div class="ops-notice {{ message.tags }}" role="status">{{ message }}</div>{% endfor %}

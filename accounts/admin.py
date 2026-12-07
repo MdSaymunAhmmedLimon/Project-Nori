@@ -31,6 +31,17 @@ class UserAdmin(DjangoUserAdmin):
         # Role changes require an explicit migration of associated driver data.
         return ("role",) if obj else ()
 
+    # Operations delegates can update ordinary accounts through the bounded
+    # operations views. Django's full user editor also controls credentials.
+    def has_change_permission(self, request, obj=None):
+        return request.user.is_superuser
+
+    def has_add_permission(self, request):
+        return request.user.is_superuser
+
+    def has_delete_permission(self, request, obj=None):
+        return request.user.is_superuser
+
 
 
 from .models import Referral, ReferralCode

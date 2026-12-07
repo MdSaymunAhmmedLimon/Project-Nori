@@ -124,6 +124,7 @@
       </div></div><div class="ride-map-column"><div class="map-panel"><div class="map-caption"><span class="status-dot"></span><span id="map-instruction" role="status">{% if user.role == 'RIDER' %}Choose a pickup to start your journey{% else %}Your city, at a glance{% endif %}</span></div><div id="ride-map" aria-label="Interactive ride map"></div>
         <div class="device-controls"><button type="button" id="device-location" class="button secondary small" aria-pressed="false">Show my location</button><button type="button" id="follow-device" class="button secondary small" aria-pressed="false" hidden>Follow me</button><button type="button" id="retry-route" class="button secondary small" hidden>Retry road route</button><span id="device-location-status" role="status">Location is off.</span></div><button type="button" id="map-overview" class="map-overview" aria-label="Show route overview" title="Show route overview">{% include 'webapp/icon.html' with name='locate' %}</button><div class="map-footnote"><span><i class="legend-route"></i> Your route</span><span><i class="legend-approach"></i> To pickup</span><span><i class="legend-device"></i> You</span></div></div>
       </div><div class="ride-extras">
+        {% include 'webapp/ride_offers.html' %}
         <article id="journey-progress" class="panel journey-progress" hidden aria-label="Trip progress"><div class="panel-heading"><div><div class="eyebrow">YOUR JOURNEY, AT A GLANCE</div><h2 id="journey-progress-title"></h2></div><span class="live-label"><span class="status-dot"></span>TRIP</span></div><ol id="journey-progress-steps" class="journey-progress-steps"></ol><div id="journey-estimate" class="journey-estimate" role="status"></div><p class="form-hint">Road travel estimates. Traffic and time spent at stops can affect arrival.</p></article>
         {% if user.role == 'RIDER' %}
         <article class="panel journey-hub"><div class="panel-heading"><div><div class="eyebrow">FAMILIAR PLACES. FRESH PLANS.</div><h2>Go there again</h2></div><button type="button" id="recent-trips-history" class="plain-link">All trips ↗</button></div><p class="muted">Your recent journeys, ready for another visit.</p><div id="recent-trips" aria-live="polite">{% include 'webapp/loading.html' with label='Loading your journeys…' %}</div><button type="button" id="retry-recent-trips" class="plain-link" hidden>Try again</button></article>
@@ -172,6 +173,7 @@
         <div class="button-row"><button type="submit" class="button secondary small">Save preferences</button><button type="button" id="clear-ride-defaults" class="plain-link">Clear saved preferences</button></div>
       </fieldset><p id="ride-defaults-status" class="form-hint" role="status"></p></form>
     </article>
+    {% endif %}
     <article class="panel" id="saved-places-panel">
       <h2>Saved places</h2><p class="muted">Keep your frequent pickup and destination addresses ready.</p>
       <div id="saved-places-list" aria-live="polite"></div>
@@ -182,6 +184,7 @@
         <div class="button-row"><button class="button secondary small" type="submit">Save place</button><button id="cancel-place-edit" class="plain-link" type="button" hidden>Cancel editing</button></div>
       </form>
     </article>
+    {% if user.role == 'RIDER' %}
     <article class="panel" id="emergency-contacts-panel"><h2>Emergency contacts</h2><p class="muted">Add trusted contacts to notify in case of emergency (max 5).</p><div id="emergency-contacts-list" style="margin-bottom:12px;"></div><form id="emergency-contact-form"><div class="form-grid"><label>Contact name<input name="name" maxlength="100" placeholder="Family member or friend" required></label><label>Phone number<input name="phone_number" maxlength="20" placeholder="+8801712345678" type="tel" required></label></div><label>Relationship<input name="relationship" maxlength="50" placeholder="e.g. Parent, Spouse, Sibling" required></label><button class="button secondary small" type="submit">Add contact</button></form></article>
     <article class="panel" id="favourite-drivers-panel"><h2>Favourite drivers</h2><p class="muted">Keep a list of drivers from your completed trips. Saving a favourite does not reserve that driver for future rides.</p><div id="favourite-drivers-list" aria-live="polite"></div></article>
     <article class="panel" id="lost-items-panel"><h2>Lost-item reports</h2><p class="muted">Report an item from a completed trip, then follow its progress here.</p><div id="lost-items-list" aria-live="polite"></div></article>

@@ -31,7 +31,7 @@ class SavedPlaceEditingTests(APITestCase):
         self.client.force_authenticate(self.other)
         self.assertEqual(self.client.patch(self.url, {"label": "Stolen"}).status_code, 404)
         self.client.force_authenticate(self.driver)
-        self.assertEqual(self.client.patch(self.url, {"label": "Stolen"}).status_code, 403)
+        self.assertEqual(self.client.patch(self.url, {"label": "Stolen"}).status_code, 404)
         self.client.force_authenticate(None)
         self.assertEqual(self.client.patch(self.url, {"label": "Stolen"}).status_code, 401)
         self.place.refresh_from_db()

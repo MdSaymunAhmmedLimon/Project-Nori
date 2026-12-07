@@ -809,7 +809,6 @@ def send_ride_message(user, ride_id, content, request_id=None):
 @transaction.atomic
 def create_saved_place(user, *, label, address, latitude, longitude):
     """Save a favourite place for quick destination selection."""
-    require_role(user, "RIDER")
     # Serialize label checks across creates and edits for this owner.
     get_user_model().objects.select_for_update().get(pk=user.pk)
     label = label.strip()
@@ -829,7 +828,6 @@ def create_saved_place(user, *, label, address, latitude, longitude):
 
 @transaction.atomic
 def update_saved_place(user, place_id, changes):
-    require_role(user, "RIDER")
     get_user_model().objects.select_for_update().get(pk=user.pk)
     place = SavedPlace.objects.select_for_update().filter(pk=place_id, user=user).first()
     if not place:

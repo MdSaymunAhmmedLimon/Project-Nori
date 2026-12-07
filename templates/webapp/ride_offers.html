@@ -1,0 +1,31 @@
+{% load tz %}
+<article class="panel" id="ride-offers">
+  <div class="panel-heading"><h2>Ride offers</h2></div>
+  {% if can_post_offer %}
+    <details {% if offer_form.errors %}open{% endif %}>
+      <summary>Offer a ride</summary>
+      <form method="post" action="?workspace=personal#ride-offers">
+        {% csrf_token %}
+        <p>Enter an address or choose a saved place.</p>
+        <datalist id="offer-saved-places">{% for place in offer_places %}<option data-id="{{ place.pk }}" value="{{ place.address }}">{{ place.label }}</option>{% endfor %}</datalist>
+        {{ offer_form.non_field_errors }}
+        <p>{{ offer_form.origin.label_tag }} {{ offer_form.origin }} {{ offer_form.origin.errors }}</p>
+        <p>{{ offer_form.destination.label_tag }} {{ offer_form.destination }} {{ offer_form.destination.errors }}</p>
+        <p><label for="{{ offer_form.departure.id_for_label }}">Departure ({% get_current_timezone as zone %}{{ zone }})</label> {{ offer_form.departure }} {{ offer_form.departure.errors }}</p>
+        <button class="button primary" type="submit">Post ride offer</button>
+      </form>
+    </details>
+  {% elif user.role == 'DRIVER' %}
+    <p>An approved driver profile and a current license are required to post an offer.</p>
+  {% endif %}
+  {% for offer in offers %}
+    <p><strong>{{ offer.origin }} &rarr; {{ offer.destination }}</strong>
+      {% if offer.saved_match %}<span class="pill">Your saved place</span>{% endif %}<br>
+      {{ offer.departure|date:"M j, Y, H:i T" }} · {{ offer.driver.get_full_name|default:offer.driver.username }}
+    </p>
+  {% empty %}
+    <p>No upcoming ride offers.</p>
+  {% endfor %}
+  {% if offers.has_previous %}<a href="?workspace=personal&amp;offer_page={{ offers.previous_page_number }}#ride-offers">Previous offers</a>{% endif %}
+  {% if offers.has_next %}<a href="?workspace=personal&amp;offer_page={{ offers.next_page_number }}#ride-offers">More offers</a>{% endif %}
+</article>

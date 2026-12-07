@@ -28,6 +28,7 @@ def main():
         cache.delete(key)
     call_command("migrate", interactive=False)
     call_command("migrate", check=True, interactive=False)
+    call_command("bootstrap_admin")
     # The Django framework preset runs collectstatic and publishes to the CDN.
 
 
