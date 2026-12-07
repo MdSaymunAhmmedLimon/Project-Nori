@@ -22,8 +22,8 @@ class UserManager(DjangoUserManager):
 
 class User(AbstractUser):
     class Role(models.TextChoices):
-        RIDER = "RIDER", "Rider"
-        DRIVER = "DRIVER", "Driver"
+        RIDER = "RIDER", "Customer"
+        DRIVER = "DRIVER", "Rider"
 
     SECURITY_QUESTION_CHOICES = [
         ("What was the name of your first pet?", "What was the name of your first pet?"),
@@ -144,7 +144,7 @@ class PositionCategory(models.Model):
         ADMIN = "ADMIN", "Administrator"
         MODERATOR = "MODERATOR", "Moderator"
         TEAM = "TEAM", "Custom team"
-        DRIVER = "DRIVER", "Driver"
+        DRIVER = "DRIVER", "Rider"
 
     name = models.CharField(max_length=80, unique=True)
     description = models.CharField(max_length=500, blank=True)

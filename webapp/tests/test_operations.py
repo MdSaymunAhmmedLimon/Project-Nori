@@ -46,7 +46,7 @@ class OperationsTests(TestCase):
         from accounts.positions import invite, respond, review_version as position_version
         invitation = PositionInvitation.objects.filter(user=self.driver, status="ACCEPTED").first()
         if not invitation:
-            invitation = invite(self.admin, user_id=self.driver.pk, category_id=PositionCategory.objects.get(name="Driver").pk)
+            invitation = invite(self.admin, user_id=self.driver.pk, category_id=PositionCategory.objects.get(name="Rider").pk)
             respond(self.driver, invitation.pk, decision="accept")
             invitation.refresh_from_db()
         return self.client.post(f"/positions/{invitation.pk}/decide/", {"decision": "approve", "note": "License and vehicle checked.", "confirmed": "yes", "version": position_version(invitation)})
@@ -67,7 +67,7 @@ class OperationsTests(TestCase):
             with self.subTest(url=url):
                 response = self.client.get(url)
                 self.assertEqual(response.status_code, 200)
-                self.assertContains(response, "Driver approvals")
+                self.assertContains(response, "Rider approvals")
                 self.assertIn("no-store", response.headers["Cache-Control"])
 
     def test_trip_table_shows_agreed_discounted_fare_and_separate_payment_status(self):
@@ -107,7 +107,7 @@ class OperationsTests(TestCase):
         self.assertFalse(self.profile.is_online)
         self.assertEqual(api.post("/api/drivers/availability/", {"is_online": True}).status_code, 200)
         self.assertTrue(Notification.objects.filter(user=self.driver, message__contains="Approved").exists())
-        self.assertTrue(LogEntry.objects.filter(user=self.admin, object_id=str(self.profile.pk), change_message__contains="Driver review").exists())
+        self.assertTrue(LogEntry.objects.filter(user=self.admin, object_id=str(self.profile.pk), change_message__contains="Rider review").exists())
 
     def test_rejection_requires_reason_and_takes_driver_offline(self):
         self.decision("REJECTED")

@@ -61,7 +61,7 @@
         {% if user.role == 'RIDER' %}<a href="{% url 'webapp:coupon-wallet' %}">Coupons</a>{% endif %}
         <form method="post" action="{% url 'webapp:logout' %}" class="inline-form">{% csrf_token %}<button class="text-button" type="submit">Log out</button></form>
       {% else %}
-        <a href="{% url 'webapp:register' %}?role=driver" class="driver-link">Become a driver <span aria-hidden="true">↗</span></a>
+        <a href="{% url 'webapp:register' %}?role=driver" class="driver-link">Become a rider <span aria-hidden="true">↗</span></a>
         <a href="{% url 'webapp:login' %}">Log in</a>
         <a href="{% url 'webapp:register' %}" class="button small">Get started <span aria-hidden="true">↗</span></a>
       {% endif %}

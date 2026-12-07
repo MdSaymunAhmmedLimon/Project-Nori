@@ -36,7 +36,7 @@ class DriverProfileSerializer(WritableFieldsOnlyMixin, serializers.ModelSerializ
             return create_driver_profile(user=self.context["request"].user, **validated_data)
         except IntegrityError as exc:
             raise serializers.ValidationError(
-                {"detail": "A profile already exists for this driver or license."}
+                {"detail": "A profile already exists for this rider or license."}
             ) from exc
 
     def update(self, instance, validated_data):
@@ -47,7 +47,7 @@ class DriverProfileSerializer(WritableFieldsOnlyMixin, serializers.ModelSerializ
                 if any(getattr(instance, key) != value for key, value in validated_data.items()):
                     instance.verification_status = "PENDING"
                     instance.is_online = False
-                    instance.review_note = "Driver information changed; review required."
+                    instance.review_note = "Rider information changed; review required."
                 return super().update(instance, validated_data)
         except IntegrityError as exc:
             raise serializers.ValidationError(
@@ -80,7 +80,7 @@ class VehicleSerializer(WritableFieldsOnlyMixin, serializers.ModelSerializer):
             return create_vehicle(user=self.context["request"].user, **validated_data)
         except IntegrityError as exc:
             raise serializers.ValidationError(
-                {"detail": "A vehicle already exists for this driver or license plate."}
+                {"detail": "A vehicle already exists for this rider or license plate."}
             ) from exc
 
     def update(self, instance, validated_data):
@@ -132,7 +132,7 @@ class DriverDocumentSerializer(serializers.ModelSerializer):
             profile = DriverProfile.objects.select_for_update().get(user=user)
         except DriverProfile.DoesNotExist as exc:
             raise serializers.ValidationError(
-                {"detail": "Create your driver profile first."}
+                {"detail": "Create your rider profile first."}
             ) from exc
         require_editable_driver(user)
         profile.verification_status = "PENDING"

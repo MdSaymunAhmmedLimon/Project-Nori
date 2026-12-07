@@ -58,6 +58,7 @@ class QuoteInputSerializer(WritableFieldsOnlyMixin, serializers.Serializer):
     destination_longitude = serializers.DecimalField(max_digits=9, decimal_places=6, min_value=-180, max_value=180, required=False)
     vehicle_class = serializers.ChoiceField(choices=["STANDARD", "COMFORT", "XL", "MOTO"], default="STANDARD", required=False)
     stops = StopInputSerializer(many=True, required=False, default=list, max_length=8)
+    passenger_count = serializers.IntegerField(min_value=1, max_value=6, default=1)
 
     def validate(self, attrs):
         from .places import resolve_location_name

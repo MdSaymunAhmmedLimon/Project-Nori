@@ -25,7 +25,7 @@ def document_response(document):
             content_type="application/octet-stream",
         )
     except (FileNotFoundError, OSError) as error:
-        raise Http404("The document file is unavailable. Ask the driver to upload it again.") from error
+        raise Http404("The document file is unavailable. Ask the rider to upload it again.") from error
     response["Cache-Control"] = "private, no-store"
     response["X-Content-Type-Options"] = "nosniff"
     return response

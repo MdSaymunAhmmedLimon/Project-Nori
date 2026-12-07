@@ -158,20 +158,25 @@ existing user, enable **Staff status**, choose the groups or permissions needed
 for their duties, and save. They can then sign in to Operations. Reserve
 **Superuser status** for people who should have full control of the installation.
 
-Approved drivers with a current license can open **Ride offers → Offer a ride**
+Approved riders with a current license can open **Ride offers → Offer a ride**
 on their personal dashboard. They can type each endpoint or choose an address
 saved under **My profile → Saved places**. Upcoming offers appear on personal
 dashboards, with exact saved-address matches (ignoring case) first.
 
-Open **Driver approvals → Review application** to inspect a driver's license,
-vehicle, and documents. Approval requires an active driver account, an unexpired
-license, a vehicle, and acceptance of every submitted document. New driver approvals
-also require a Driver-position invitation and the driver's acceptance. Complete
-the final decision in **Positions & access**. Previously approved drivers keep
+Open **Rider approvals → Review application** to inspect a rider's license,
+vehicle, and documents. Approval requires an active rider account, an unexpired
+license, a vehicle, and acceptance of every submitted document. New rider approvals
+also require a Rider-position invitation and the rider's acceptance. Complete
+the final decision in **Positions & access**. Previously approved riders keep
 their existing access. Approval allows
-the driver to go online after sharing a recent location. Requesting changes takes
-the driver offline, sends the review note, and records the staff decision. Editing
-driver/vehicle information or replacing documents requires another review.
+the rider to go online after sharing a recent location. Requesting changes takes
+the rider offline, sends the review note, and records the staff decision. Editing
+rider/vehicle information or replacing documents requires another review.
+
+Customers choose a passenger count when booking. Motorbikes take one passenger at ৳15/km,
+cars take up to two at ৳25/km, premium cars take up to two at ৳30/km, and XL takes
+up to six at ৳33/km. Each booking adds 15% VAT on the distance fare and one ৳40 service
+charge. A customer can record an optional tip after the trip.
 
 Payout actions record approvals and completed transfers; they do not send money.
 Paid and rejected payouts cannot be changed through this dashboard. User access

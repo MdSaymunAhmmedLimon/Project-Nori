@@ -43,20 +43,20 @@ class DriverProfile(models.Model):
     def clean(self):
         super().clean()
         if self.user_id and self.user.role != "DRIVER":
-            raise ValidationError({"user": "Only drivers can have a driver profile."})
+            raise ValidationError({"user": "Only riders can have a rider profile."})
 
     def save(self, *args, **kwargs):
         self.license_number = self.license_number.strip().upper()
         super().save(*args, **kwargs)
 
     def __str__(self):
-        return f"Driver: {self.user.username}"
+        return f"Rider: {self.user.username}"
 
 
 class Vehicle(models.Model):
     class VehicleClass(models.TextChoices):
         STANDARD = "STANDARD", "Standard"
-        COMFORT = "COMFORT", "Comfort"
+        COMFORT = "COMFORT", "Premium car"
         XL = "XL", "XL (6-Seater)"
         MOTO = "MOTO", "Motorbike"
 

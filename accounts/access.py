@@ -18,12 +18,12 @@ PERMISSIONS = {
     "rides.change_sosalert": "Resolve safety alerts",
     "rides.view_lostitem": "View lost-item reports",
     "rides.change_lostitem": "Update lost-item reports",
-    "drivers.view_driverprofile": "View driver applications",
-    "drivers.change_driverprofile": "Review driver credentials",
-    "drivers.view_driverdocument": "View driver verification documents",
-    "drivers.change_driverdocument": "Review driver verification documents",
-    "drivers.view_payoutrequest": "View driver payouts",
-    "drivers.change_payoutrequest": "Process driver payout requests",
+    "drivers.view_driverprofile": "View rider applications",
+    "drivers.change_driverprofile": "Review rider credentials",
+    "drivers.view_driverdocument": "View rider verification documents",
+    "drivers.change_driverdocument": "Review rider verification documents",
+    "drivers.view_payoutrequest": "View rider payouts",
+    "drivers.change_payoutrequest": "Process rider payout requests",
 }
 DEPENDENCIES = {
     "rides.add_promocode": {"rides.view_promocode"},

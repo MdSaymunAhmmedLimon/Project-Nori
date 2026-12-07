@@ -1,22 +1,5 @@
-from decimal import Decimal, InvalidOperation
-
 from django.conf import settings
-from django.core.checks import Error, Warning, register
-
-
-@register()
-def validate_fare_settings(app_configs, **kwargs):
-    errors = []
-    for key in ("FARE_BASE", "FARE_PER_KM", "FARE_MINIMUM", "PLATFORM_FEE_PERCENT"):
-        try:
-            value = Decimal(getattr(settings, key))
-            if not value.is_finite() or value < 0 or (key == "PLATFORM_FEE_PERCENT" and value > 100):
-                raise InvalidOperation()
-        except (InvalidOperation, TypeError, ValueError):
-            errors.append(Error(f"{key} has an invalid value.", id="rides.E001"))
-    if settings.RIDE_CURRENCY not in {"BDT", "USD", "EUR", "GBP", "INR"}:
-        errors.append(Error("Choose a supported two-decimal currency: BDT, USD, EUR, GBP, INR.", id="rides.E002"))
-    return errors
+from django.core.checks import Warning, register
 
 
 @register(deploy=True)

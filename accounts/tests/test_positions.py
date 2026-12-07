@@ -182,7 +182,7 @@ class PositionTests(TestCase):
         profile.save()
         with self.assertRaises(APIException):
             review_driver(self.admin, profile.pk, decision="APPROVED")
-        invitation = self.invitation(user=driver, category=PositionCategory.objects.get(name="Driver"))
+        invitation = self.invitation(user=driver, category=PositionCategory.objects.get(name="Rider"))
         with self.assertRaises(APIException):
             self.approve(invitation)
         respond(driver, invitation.pk, decision="accept")
@@ -191,7 +191,7 @@ class PositionTests(TestCase):
         self.assertEqual(profile.verification_status, "APPROVED")
         self.assertFalse(profile.is_online)
         self.client.force_login(driver)
-        self.assertContains(self.client.get("/app/"), "DRIVER WORKSPACE")
+        self.assertContains(self.client.get("/app/"), "RIDER WORKSPACE")
         revoke(self.admin, driver.pk, reason="No longer driving.")
         profile.refresh_from_db()
         self.assertEqual(profile.verification_status, "PENDING")

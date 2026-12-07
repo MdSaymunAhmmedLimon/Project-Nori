@@ -121,7 +121,7 @@ class LostItemAdmin(admin.ModelAdmin):
 
     def formfield_for_dbfield(self, db_field, request, **kwargs):
         if db_field.name == "admin_note":
-            kwargs["help_text"] = "Internal staff notes. Never shown to riders or drivers."
+            kwargs["help_text"] = "Internal staff notes. Never shown to customers or riders."
         return super().formfield_for_dbfield(db_field, request, **kwargs)
 
     def save_model(self, request, obj, form, change):

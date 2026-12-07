@@ -36,7 +36,7 @@
   const couponSaving = booking => booking.fare_summary?.coupon_code ? `<p class="coupon-saving">${esc(booking.fare_summary.coupon_code)} &middot; You saved ${amount(booking.fare_summary.discount_applied, booking.quote.currency)}</p>` : '';
   let pendingCoupon = (new URLSearchParams(location.search).get('coupon') || '').slice(0, 20);
   let motionTrip = '';
-  const labels = {REQUESTED:'Ride requested', SEARCHING:'Finding your driver', ACCEPTED:'Your driver is assigned', DRIVER_ARRIVING:'Driver on the way', DRIVER_ARRIVED:'Your driver has arrived', IN_PROGRESS:'Enjoy your journey', COMPLETED:'You have arrived', CANCELLED:'Ride cancelled'};
+  const labels = {REQUESTED:'Ride requested', SEARCHING:'Finding your rider', ACCEPTED:'Your rider is assigned', DRIVER_ARRIVING:'Rider on the way', DRIVER_ARRIVED:'Your rider has arrived', IN_PROGRESS:'Enjoy your journey', COMPLETED:'You have arrived', CANCELLED:'Ride cancelled'};
   const state = {tab:'ride', quote:null, quoteVersion:0, requestId:null, active:null, selected:null, profile:null, vehicle:null, pick:'pickup', page:1, notificationPage:1, syncing:null, syncAgain:false, accountLoaded:false, online:false, sharing:false, locationTimer:null, socket:null, closing:false};
   let map, routeLine, routeHalo, markers = {}, tripSignature = '', toastTimer, refreshTimer;
   let notificationSignature = '', socketFailures = 0;
@@ -182,8 +182,8 @@
       };
       if (['driver', 'device'].includes(kind) && !document.hidden && window.NoriMotion?.mode() !== 'off' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) markerAnimations[kind] = requestAnimationFrame(animate);
       else marker.setLatLng(coords);
-    } else markers[kind] = L.marker(coords, {title:kind === 'device' ? 'Your device location' : kind === 'driver' ? 'Driver location' : kind,
-      icon:L.divIcon({className:'', html:`<span class="map-pin ${kind}">${kind === 'pickup' ? 'A' : kind === 'destination' ? 'B' : kind === 'device' ? '●' : '↗'}</span>`, iconSize:[32,32], iconAnchor:[16,16]})}).addTo(map).bindTooltip({pickup:'Pickup · A', destination:'Destination · B', driver:'Your driver', device:'Your location'}[kind] || kind, {direction:'top', offset:[0,-16]});
+    } else markers[kind] = L.marker(coords, {title:kind === 'device' ? 'Your device location' : kind === 'driver' ? 'Rider location' : kind,
+      icon:L.divIcon({className:'', html:`<span class="map-pin ${kind}">${kind === 'pickup' ? 'A' : kind === 'destination' ? 'B' : kind === 'device' ? '●' : '↗'}</span>`, iconSize:[32,32], iconAnchor:[16,16]})}).addTo(map).bindTooltip({pickup:'Pickup · A', destination:'Destination · B', driver:'Your rider', device:'Your location'}[kind] || kind, {direction:'top', offset:[0,-16]});
     if (fit) map.setView(coords, 14, {animate:window.NoriMotion?.mode() !== 'off'});
   }
   async function drawRoute(quote, fit = false) {
@@ -260,7 +260,7 @@
     } catch (_) {
       if (request !== pickupRouteRequest) return;
       if (pickupLine) { map.removeLayer(pickupLine); pickupLine = null; }
-      ui.text($('#map-instruction'), 'Trip road route shown. Driver-to-pickup route is temporarily unavailable.');
+      ui.text($('#map-instruction'), 'Trip road route shown. Rider-to-pickup route is temporarily unavailable.');
     }
   }
   const pointLookups = new Map();
@@ -388,7 +388,7 @@
       if (generation !== locationGeneration) return;
       state.profile = profile; lastLocationPost = Date.now();
       point('driver', deviceCoords?.latitude ?? coords.latitude, deviceCoords?.longitude ?? coords.longitude);
-      ui.text($('#gps-status'), 'Location updated. Live device location is being shared with your rider.');
+      ui.text($('#gps-status'), 'Location updated. Live device location is being shared with your customer.');
       populate($('#driver-location-form'), profile);
     } finally { locationPosting = false; }
   }
@@ -509,7 +509,7 @@
     ui.text($('#toggle-online'), state.online ? 'Go offline' : 'Go online');
     ui.text($('#availability-badge'), state.online ? 'Online' : 'Offline');
     $('#availability-badge').className = `pill ${state.online ? 'success' : ''}`;
-    ui.text($('#profile-review-note'), profile?.review_note || 'Changes to driver or vehicle details require a new review.');
+    ui.text($('#profile-review-note'), profile?.review_note || 'Changes to rider or vehicle details require a new review.');
     if (profile?.latitude != null && !state.sharing) point('driver', profile.latitude, profile.longitude);
     renderReadiness();
   }
@@ -623,15 +623,15 @@
     if (ride.status === 'CANCELLED') { show('Cancelled', 'No active journey'); return; }
     if (ride.status === 'COMPLETED') { show(`${ride.quote.distance_km} km`, 'Booked road distance · Journey complete'); return; }
     if (ride.status === 'DRIVER_ARRIVED') { show('At pickup', 'Check the vehicle plate before getting in'); return; }
-    if (!ride.driver) { show(`≈ ${ride.quote.estimated_minutes} min`, 'Booked trip estimate · Waiting for a driver'); return; }
+    if (!ride.driver) { show(`≈ ${ride.quote.estimated_minutes} min`, 'Booked trip estimate · Waiting for a rider'); return; }
     if (ride.status === 'IN_PROGRESS' && ride.quote.stops?.length) { show(`≈ ${ride.quote.estimated_minutes} min`, 'Full booked route including stops · Not remaining time'); return; }
     if (!ride.driver.location || ride.driver.location.age_seconds > 90) {
       estimateRequest++; estimateAt = 0;
-      show('Waiting for GPS', 'A fresh driver location is needed for an arrival estimate'); return;
+      show('Waiting for GPS', 'A fresh rider location is needed for an arrival estimate'); return;
     }
     if (Date.now() - estimateAt < 15000) return;
     estimateAt = Date.now(); const request = ++estimateRequest;
-    show('Updating…', 'Calculating the road route from your driver');
+    show('Updating…', 'Calculating the road route from your rider');
     try {
       const eta = await api(`rides/${ride.id}/eta/`);
       if (request !== estimateRequest || key !== estimateKey) return;
@@ -677,7 +677,7 @@
       for (const field of ['label', 'latitude', 'longitude']) ui.value(form.elements[`${kind}_${field}`], ride.quote[`${kind}_${field}`]);
     }
     ui.value(form.elements.vehicle_class, ride.quote.vehicle_class || 'STANDARD');
-    syncVehicleChoice();
+    syncVehicleChoice(ride.quote.passenger_count || 1);
     bookingStops = (ride.quote.stops || []).map(({label, latitude, longitude}) => ({label, latitude, longitude}));
     renderBookingStops();
     ui.value($('#booking-type-select'), 'NOW');
@@ -747,18 +747,18 @@
     favouritePage = page;
     const list = $('#favourite-drivers-list');
     ui.html(list, data.results.length ? data.results.map(driver => `<article class="saved-place-row">
-      <div class="panel-heading"><div><strong>${esc(driver.driver_name)}</strong><p class="muted">${driver.driver_rating == null ? 'No ratings yet' : Number(driver.driver_rating).toFixed(1) + ' / 5 rider rating'}</p></div>
-      <button type="button" class="plain-link" data-remove-favourite="${driver.id}" aria-label="Remove ${esc(driver.driver_name)} from favourites">Remove</button></div></article>`).join('') : '<p class="muted">No favourite drivers yet. Save a driver from a completed trip.</p>');
-    if (data.previous || data.next) list.innerHTML += `<div class="pagination"><button type="button" class="button secondary small" data-favourite-page="${page - 1}" ${data.previous ? '' : 'disabled'}>Previous drivers</button><span>Page ${page}</span><button type="button" class="button secondary small" data-favourite-page="${page + 1}" ${data.next ? '' : 'disabled'}>Next drivers</button></div>`;
+      <div class="panel-heading"><div><strong>${esc(driver.driver_name)}</strong><p class="muted">${driver.driver_rating == null ? 'No ratings yet' : Number(driver.driver_rating).toFixed(1) + ' / 5 customer rating'}</p></div>
+      <button type="button" class="plain-link" data-remove-favourite="${driver.id}" aria-label="Remove ${esc(driver.driver_name)} from favourites">Remove</button></div></article>`).join('') : '<p class="muted">No favourite riders yet. Save a rider from a completed trip.</p>');
+    if (data.previous || data.next) list.innerHTML += `<div class="pagination"><button type="button" class="button secondary small" data-favourite-page="${page - 1}" ${data.previous ? '' : 'disabled'}>Previous riders</button><span>Page ${page}</span><button type="button" class="button secondary small" data-favourite-page="${page + 1}" ${data.next ? '' : 'disabled'}>Next riders</button></div>`;
     list.querySelectorAll('[data-remove-favourite]').forEach(button => button.addEventListener('click', () => busy(button, async () => {
       const favourite = data.results.find(item => item.id === Number(button.dataset.removeFavourite));
       await api(`rides/favourite-drivers/${button.dataset.removeFavourite}/`, {method:'DELETE'});
       const saveButton = $('#save-favourite-driver');
       if (saveButton?.dataset.driverId === String(favourite.driver_id)) {
-        saveButton.disabled = false; saveButton.dataset.restDisabled = 'false'; ui.text(saveButton, 'Save driver to favourites');
+        saveButton.disabled = false; saveButton.dataset.restDisabled = 'false'; ui.text(saveButton, 'Save rider to favourites');
       }
       await loadFavouriteDrivers(1);
-      toast('Driver removed from favourites.');
+      toast('Rider removed from favourites.');
     })));
     list.querySelectorAll('[data-favourite-page]').forEach(button => button.addEventListener('click', () => busy(button, () => loadFavouriteDrivers(Number(button.dataset.favouritePage)))));
   }
@@ -769,7 +769,7 @@
     if (request !== lostItemRequest) return;
     lostItemPage = page;
     const list = $('#lost-items-list');
-    const statuses = {REPORTED:'Reported', CONTACTING:'Contacting driver', FOUND:'Found', RETURNED:'Returned', NOT_FOUND:'Not found'};
+    const statuses = {REPORTED:'Reported', CONTACTING:'Contacting rider', FOUND:'Found', RETURNED:'Returned', NOT_FOUND:'Not found'};
     ui.html(list, data.results.length ? data.results.map(report => `<article class="support-report">
       <div class="panel-heading"><strong>Report #${report.id}</strong><span class="pill ${report.status === 'RETURNED' ? 'success' : ''}">${esc(statuses[report.status] || report.status)}</span></div>
       <p class="support-description">${esc(report.description)}</p><p class="muted">${esc(report.pickup_label)} to ${esc(report.destination_label)}</p>
@@ -895,7 +895,7 @@
     chatRide = available ? ride : null;
     if (!chatRide) return;
     const writable = ['ACCEPTED','DRIVER_ARRIVING','DRIVER_ARRIVED','IN_PROGRESS'].includes(ride.status);
-    ui.text($('#trip-chat-title'), config.user.role === 'RIDER' ? 'Messages with your driver' : 'Messages with your rider');
+    ui.text($('#trip-chat-title'), config.user.role === 'RIDER' ? 'Messages with your rider' : 'Messages with your customer');
     ui.hide($('#trip-chat-form'), !writable);
     ui.text($('#trip-chat-status'), writable ? 'Messages update live while your trip is active.' : 'This ride has ended. Your messages are available to read.');
   }
@@ -967,7 +967,7 @@
     drawRoute(ride.quote, tripSignature === '' || !tripSignature.includes(ride.id));
     if (ride.driver?.location) {
       if (!(config.user.role === 'DRIVER' && state.sharing)) point('driver', ride.driver.location.latitude, ride.driver.location.longitude);
-      ui.text($('#map-instruction'), ride.driver.location.age_seconds > 90 ? 'Driver location is out of date. Waiting for an update.' : `Driver location updated ${ride.driver.location.age_seconds}s ago`);
+      ui.text($('#map-instruction'), ride.driver.location.age_seconds > 90 ? 'Rider location is out of date. Waiting for an update.' : `Rider location updated ${ride.driver.location.age_seconds}s ago`);
     } else {
       if (markers.driver && config.user.role === 'RIDER') { map?.removeLayer(markers.driver); delete markers.driver; }
       ui.text($('#map-instruction'), labels[ride.status]);
@@ -980,21 +980,21 @@
     let person = '';
     if (partner) {
       const vehicle = partner.vehicle;
-      person = `<section class="trip-person" aria-label="${config.user.role === 'RIDER' ? 'Your driver' : 'Your rider'}"><div class="person-heading"><div class="person-avatar">${portraits(partner)}</div><div><div class="eyebrow">${config.user.role === 'RIDER' ? 'YOUR DRIVER' : 'YOUR RIDER'}</div><strong>${esc(partner.name)}</strong><span class="person-rating">${partner.rating ? '★ ' + Number(partner.rating).toFixed(1) + ' rider rating' : 'No ratings yet'}</span></div></div>${vehicle ? `<div class="partner-vehicle"><p>${esc(vehicle.color)} ${esc(vehicle.make)} ${esc(vehicle.model)}</p><strong class="vehicle-plate">${esc(vehicle.license_plate)}</strong><p class="form-hint">Match this plate before getting in.</p></div>` : ''}${isActive && ride.driver ? `<div class="partner-eta" id="partner-eta">${$('#journey-estimate').innerHTML}</div>` : ''}<div class="partner-actions">${partner.phone_number ? `<a class="button secondary small" href="tel:${esc(partner.phone_number)}">Call ${esc(partner.name.split(' ')[0])}</a>` : ''}${ride.driver ? '<button type="button" id="open-trip-messages" class="button secondary small">Messages</button>' : ''}</div></section>`;
+      person = `<section class="trip-person" aria-label="${config.user.role === 'RIDER' ? 'Your rider' : 'Your customer'}"><div class="person-heading"><div class="person-avatar">${portraits(partner)}</div><div><div class="eyebrow">${config.user.role === 'RIDER' ? 'YOUR RIDER' : 'YOUR CUSTOMER'}</div><strong>${esc(partner.name)}</strong><span class="person-rating">${partner.rating ? '★ ' + Number(partner.rating).toFixed(1) + ' customer rating' : 'No ratings yet'}</span></div></div>${vehicle ? `<div class="partner-vehicle"><p>${esc(vehicle.color)} ${esc(vehicle.make)} ${esc(vehicle.model)}</p><strong class="vehicle-plate">${esc(vehicle.license_plate)}</strong><p class="form-hint">Match this plate before getting in.</p></div>` : ''}${isActive && ride.driver ? `<div class="partner-eta" id="partner-eta">${$('#journey-estimate').innerHTML}</div>` : ''}<div class="partner-actions">${partner.phone_number ? `<a class="button secondary small" href="tel:${esc(partner.phone_number)}">Call ${esc(partner.name.split(' ')[0])}</a>` : ''}${ride.driver ? '<button type="button" id="open-trip-messages" class="button secondary small">Messages</button>' : ''}</div></section>`;
     }
     const actions = {ACCEPTED:['arriving','Head to pickup'], DRIVER_ARRIVING:['arrived','Mark as arrived'], DRIVER_ARRIVED:['start','Start trip'], IN_PROGRESS:['complete','Complete trip']};
     let actionButton = '';
     if (config.user.role === 'DRIVER' && actions[ride.status]) { const [action, label] = actions[ride.status]; actionButton = `<button class="button full" data-ride-action="${action}">${label} →</button>`; }
     const canCancel = !['IN_PROGRESS','COMPLETED','CANCELLED'].includes(ride.status);
     let payment = '';
-    if (ride.payment) payment = `<div class="receipt"><p><strong>${amount(ride.payment.amount, ride.payment.currency)}</strong> · ${esc(paymentNames[ride.payment.method] || ride.payment.method)}</p><small>${ride.payment.status === 'REFUNDED' ? 'Demo payment refunded in full' : ride.payment.status === 'PAID' ? (ride.payment.is_demo ? 'Prepaid with demo credits · ' : 'Paid · ') + esc(date(ride.payment.paid_at)) : 'Payment pending'}</small>${ride.payment.is_demo ? '<p class="demo-notice">Demo only · no real money charged. This trip does not add to payable driver earnings.</p>' : ''}${ride.payment.status !== 'PAID' && config.user.role === 'DRIVER' && ride.payment.method === 'CASH' ? '<button class="button secondary full" data-payment="cash">Confirm cash received</button>' : ''}${ride.payment.status !== 'PAID' && config.user.role === 'RIDER' && ride.payment.method === 'CARD' ? '<button class="button full" data-payment="checkout">Pay securely by card ↗</button>' : ''}${completed ? `<a class="plain-link receipt-link" href="/app/rides/${esc(ride.id)}/receipt/">${ride.payment.is_demo ? 'View demo receipt' : ride.payment.status === 'PAID' ? 'View receipt' : 'View trip summary'} ↗</a>` : ''}</div>`;
+    if (ride.payment) payment = `<div class="receipt"><p><strong>${amount(ride.payment.amount, ride.payment.currency)}</strong> · ${esc(paymentNames[ride.payment.method] || ride.payment.method)}</p><small>${ride.payment.status === 'REFUNDED' ? 'Demo payment refunded in full' : ride.payment.status === 'PAID' ? (ride.payment.is_demo ? 'Prepaid with demo credits · ' : 'Paid · ') + esc(date(ride.payment.paid_at)) : 'Payment pending'}</small>${ride.payment.is_demo ? '<p class="demo-notice">Demo only · no real money charged. This trip does not add to payable rider earnings.</p>' : ''}${ride.payment.status !== 'PAID' && config.user.role === 'DRIVER' && ride.payment.method === 'CASH' ? '<button class="button secondary full" data-payment="cash">Confirm cash received</button>' : ''}${ride.payment.status !== 'PAID' && config.user.role === 'RIDER' && ride.payment.method === 'CARD' ? '<button class="button full" data-payment="checkout">Pay securely by card ↗</button>' : ''}${completed ? `<a class="plain-link receipt-link" href="/app/rides/${esc(ride.id)}/receipt/">${ride.payment.is_demo ? 'View demo receipt' : ride.payment.status === 'PAID' ? 'View receipt' : 'View trip summary'} ↗</a>` : ''}</div>`;
     const rated = ride.ratings.some(rating => rating.author === config.user.id);
     const rating = completed && !rated ? `<form id="rating-form" class="rating-form"><h3>How was your journey?</h3><fieldset class="star-rating"><legend>Choose a rating</legend>${[1,2,3,4,5].map(score => `<label><input type="radio" name="score" value="${score}" aria-label="${score} star${score === 1 ? '' : 's'}" required><span aria-hidden="true">★</span></label>`).join('')}</fieldset><fieldset class="rating-tags"><legend>What stood out? (optional)</legend>${['Friendly','On time','Safe journey','Great communication'].map(tag => `<label><input type="checkbox" name="feedback_tags" value="${tag}"><span>${tag}</span></label>`).join('')}</fieldset><label>Your feedback<textarea name="comment" maxlength="500" placeholder="Anything you would like to share? (optional)"></textarea></label><button class="button secondary full" type="submit">Send rating</button></form>` : (rated ? `<p class="rating-thanks">★ You rated this trip ${esc(ride.ratings.find(item => item.author === config.user.id).score)}/5. Thanks for sharing your rating.</p>` : '');
 
     const sosButton = isActive ? `<div style="margin-top:10px;"><button type="button" id="sos-alert-btn" class="button danger small full" style="background:#c0392b;border-color:#c0392b;">🚨 Emergency SOS Alert</button><button type="button" id="share-trip-btn" class="button secondary small full" style="margin-top:8px;">Share live trip</button><div id="share-trip-link" class="form-hint" hidden></div></div>` : '';
-    const tipSection = completed && config.user.role === 'RIDER' && !isDemoMethod(ride.payment_method) ? (ride.tip ? `<p class="form-hint" style="color:var(--success,#2e7d32);margin-top:8px;">★ Tip of ${amount(ride.tip, ride.quote.currency)} sent to driver.</p>` : `
+    const tipSection = completed && config.user.role === 'RIDER' ? (ride.tip ? `<p class="form-hint">Tip recorded: ${amount(ride.tip, ride.quote.currency)}</p>` : `
       <div class="tip-section" style="margin-top:12px;padding:10px;background:var(--bg-subtle,#f8f9fa);border-radius:6px;">
-        <span style="font-size:13px;font-weight:600;display:block;margin-bottom:6px;">Tip your driver (optional)</span>
+        <span style="font-size:13px;font-weight:600;display:block;margin-bottom:6px;">${isDemoMethod(ride.payment_method) ? 'Demo tip (optional)' : 'Tip your rider (optional)'}</span>
         <div style="display:flex;gap:6px;">
           <button type="button" class="button secondary small tip-btn" data-tip="20">BDT 20</button>
           <button type="button" class="button secondary small tip-btn" data-tip="50">BDT 50</button>
@@ -1003,7 +1003,7 @@
       </div>
     `) : '';
 
-    ui.html($('#trip-content'), `<div class="trip-title"><h2>${esc(labels[ride.status])}</h2><div style="display:flex;gap:6px;align-items:center;"><span class="pill ${completed ? 'success' : cancelled ? 'error' : ''}">${esc(ride.status.toLowerCase().replaceAll('_',' '))}</span><span class="pill success" style="font-size:11px;">Private ride</span></div></div><div class="route-summary"><small>PICKUP</small>${esc(ride.quote.pickup_label)}${(ride.quote.stops || []).map((stop, index) => `<small>STOP ${index + 1}</small>${esc(stop.label)}`).join('')}<small>DESTINATION</small>${esc(ride.quote.destination_label)}</div><div class="fare-meta"><span>${amount(totalFare(ride), ride.quote.currency)}</span><span>${esc(ride.quote.distance_km)} km est.</span>${ride.quote.vehicle_class ? `<span class="pill" style="font-size:11px;">${esc(ride.quote.vehicle_class)}</span>` : ''}</div>${couponSaving(ride)}${person}${preferencesSummary(ride.ride_preferences)}${cancelled ? `<p class="muted">${esc(ride.cancellation_reason || 'This ride was cancelled.')}</p>` : ''}<ol class="timeline">${ride.events.map(event => `<li>${esc(labels[event.status])}<time>${esc(date(event.created_at))}</time></li>`).join('')}</ol>${actionButton}${canCancel ? '<form id="cancel-form" class="cancel-form"><label>Reason for cancelling (optional)<input name="reason" maxlength="300" placeholder="Let us know what changed"></label><button type="submit" class="button danger full">Cancel ride</button></form>' : ''}${sosButton}${payment}${tipSection}${rating}${completed || cancelled ? '<button class="plain-link" id="close-trip">Back to your next journey →</button>' : ''}`);
+    ui.html($('#trip-content'), `<div class="trip-title"><h2>${esc(labels[ride.status])}</h2><div style="display:flex;gap:6px;align-items:center;"><span class="pill ${completed ? 'success' : cancelled ? 'error' : ''}">${esc(ride.status.toLowerCase().replaceAll('_',' '))}</span><span class="pill success" style="font-size:11px;">Private ride</span></div></div><div class="route-summary"><small>PICKUP</small>${esc(ride.quote.pickup_label)}${(ride.quote.stops || []).map((stop, index) => `<small>STOP ${index + 1}</small>${esc(stop.label)}`).join('')}<small>DESTINATION</small>${esc(ride.quote.destination_label)}</div><div class="fare-meta"><span>${amount(totalFare(ride), ride.quote.currency)}</span><span>${esc(ride.quote.distance_km)} km est.</span><span>${esc(ride.quote.passenger_count)} passenger(s)</span>${ride.quote.vehicle_class ? `<span class="pill" style="font-size:11px;">${esc(ride.quote.vehicle_class)}</span>` : ''}</div>${couponSaving(ride)}${person}${preferencesSummary(ride.ride_preferences)}${cancelled ? `<p class="muted">${esc(ride.cancellation_reason || 'This ride was cancelled.')}</p>` : ''}<ol class="timeline">${ride.events.map(event => `<li>${esc(labels[event.status])}<time>${esc(date(event.created_at))}</time></li>`).join('')}</ol>${actionButton}${canCancel ? '<form id="cancel-form" class="cancel-form"><label>Reason for cancelling (optional)<input name="reason" maxlength="300" placeholder="Let us know what changed"></label><button type="submit" class="button danger full">Cancel ride</button></form>' : ''}${sosButton}${payment}${tipSection}${rating}${completed || cancelled ? '<button class="plain-link" id="close-trip">Back to your next journey →</button>' : ''}`);
     if (motionTrip !== `${ride.id}:${ride.status}`) {
       motionTrip = `${ride.id}:${ride.status}`;
       motion($('#trip-content'), completed ? 'complete' : cancelled ? 'notice' : ['REQUESTED', 'SEARCHING'].includes(ride.status) ? 'launch' : 'milestone');
@@ -1018,7 +1018,7 @@
     }
     if (config.user.role === 'RIDER' && completed) {
       const support = document.createElement('section'); support.className = 'trip-support';
-      ui.html(support, `${ride.driver ? '<button type="button" id="save-favourite-driver" class="button secondary full">Save driver to favourites</button>' : ''}
+      ui.html(support, `${ride.driver ? '<button type="button" id="save-favourite-driver" class="button secondary full">Save rider to favourites</button>' : ''}
         <details><summary>Left something behind?</summary>
           <form id="lost-item-form"><label>Describe your lost item<textarea name="description" maxlength="500" rows="3" placeholder="What did you leave, and where were you sitting?" required></textarea></label><button type="submit" class="button secondary small">Report lost item</button></form>
         </details><button type="button" id="view-lost-items" class="plain-link">View my lost-item reports</button>`);
@@ -1027,9 +1027,9 @@
       $('#save-favourite-driver')?.addEventListener('click', event => busy(event.currentTarget, async () => {
         const button = event.currentTarget;
         await api(`rides/${ride.id}/favourite-driver/`, {method:'POST', data:{}});
-        ui.text(button, 'Driver saved'); button.dataset.restDisabled = 'true';
+        ui.text(button, 'Rider saved'); button.dataset.restDisabled = 'true';
         await loadFavouriteDrivers(1);
-        toast('Driver saved to your favourites in My profile.');
+        toast('Rider saved to your favourites in My profile.');
       }));
       onForm('#lost-item-form', async (data, form) => {
         await api(`rides/${ride.id}/lost-items/`, {method:'POST', data});
@@ -1064,7 +1064,7 @@
     })));
     $('#trip-content').querySelectorAll('.tip-btn').forEach(button => button.addEventListener('click', () => busy(button, async () => {
       await api(`rides/${ride.id}/tip/`, {method:'POST', data:{amount:button.dataset.tip}});
-      toast(`Driver tip of BDT ${button.dataset.tip} added!`); await sync();
+      toast(`Rider tip of BDT ${button.dataset.tip} added!`); await sync();
     })));
     $('#sos-alert-btn')?.addEventListener('click', event => busy(event.currentTarget, async () => {
       const msg = prompt('Emergency SOS: Enter details of your situation (or click OK to dispatch SOS immediately):');
@@ -1115,10 +1115,10 @@
     if (config.user.role !== 'DRIVER') return;
     if (!state.online || state.active) { ui.html($('#offers-list'), `<div class="empty-state">${state.active ? 'Your current trip is in progress.' : 'Go online to find your next trip.'}</div>`); return; }
     const offers = (await api('rides/offers/')).results;
-    ui.html($('#offers-list'), offers.length ? offers.map(offer => `<div class="offer-card"><div class="panel-heading"><strong>${amount(totalFare(offer), offer.quote.currency)}</strong><small>${esc(offer.distance_km)} km to pickup</small></div><div class="route-summary">${esc(offer.quote.pickup_label)}<small>↓</small>${esc(offer.quote.destination_label)}</div><small class="muted">Offer expires ${esc(date(offer.expires_at))}</small><div class="button-row"><button class="button" data-offer="${offer.id}" data-action="accept">Accept ride</button><button class="button secondary" data-offer="${offer.id}" data-action="reject">Pass</button></div></div>`).join('') : '<div class="empty-state"><span class="empty-icon">↝</span>No nearby requests right now.<br>Keep your location sharing on.</div>');
+    ui.html($('#offers-list'), offers.length ? offers.map(offer => `<div class="offer-card"><div class="panel-heading"><strong>${amount(totalFare(offer), offer.quote.currency)}</strong><small>${esc(offer.distance_km)} km to pickup</small></div><div class="route-summary">${esc(offer.quote.pickup_label)}<small>↓</small>${esc(offer.quote.destination_label)}</div><small>${esc(offer.quote.passenger_count)} passenger(s)</small> <small class="muted">Offer expires ${esc(date(offer.expires_at))}</small><div class="button-row"><button class="button" data-offer="${offer.id}" data-action="accept">Accept ride</button><button class="button secondary" data-offer="${offer.id}" data-action="reject">Pass</button></div></div>`).join('') : '<div class="empty-state"><span class="empty-icon">↝</span>No nearby requests right now.<br>Keep your location sharing on.</div>');
     $('#offers-list').querySelectorAll('[data-offer]').forEach(button => button.addEventListener('click', () => busy(button, async () => {
       const result = await api(`rides/offers/${button.dataset.offer}/${button.dataset.action}/`, {method:'POST', data:{}});
-      if (button.dataset.action === 'accept') { state.selected = result; toast('Ride accepted. Your rider has been notified.'); }
+      if (button.dataset.action === 'accept') { state.selected = result; toast('Ride accepted. Your customer has been notified.'); }
       await sync();
     })));
   }
@@ -1256,7 +1256,7 @@
         <div class="metrics">
           <article class="metric"><span>Completed trips</span><strong>${row.trips}</strong></article>
           <article class="metric"><span>Gross fares</span><strong>${amount(row.gross, row.currency)}</strong></article>
-          <article class="metric"><span>Platform fees</span><strong>${amount(row.platform_fees, row.currency)}</strong></article>
+          <article class="metric"><span>Fees and VAT</span><strong>${amount(row.platform_fees, row.currency)}</strong></article>
           <article class="metric"><span>Your net earnings</span><strong>${amount(row.net, row.currency)}</strong></article>
         </div>
         <div class="panel"><h2>Payment breakdown</h2><dl class="receipt-details">
@@ -1288,7 +1288,7 @@
   }
   async function loadPayouts() {
     const output = $('#payouts-content');
-    if (!state.profile) { ui.html(output, '<div class="panel empty-state">Create your driver profile to view payouts.</div>'); return; }
+    if (!state.profile) { ui.html(output, '<div class="panel empty-state">Create your rider profile to view payouts.</div>'); return; }
     const data = await api('drivers/payouts/');
     const methods = {BANK:'Bank transfer', BKASH:'bKash', NAGAD:'Nagad'};
     ui.html(output, `<div class="payout-layout"><article class="panel"><div class="eyebrow">AVAILABLE TO REQUEST</div><strong class="payout-balance">${amount(data.available_balance)}</strong><h2>Request a payout</h2><p class="muted">Requests are reviewed by an administrator. Minimum ${amount(10)}.</p><form id="payout-request-form"><label>Amount<input type="number" name="amount" min="10" max="${esc(data.available_balance)}" step="0.01" required></label><label>Transfer method<select name="payout_method"><option value="BANK">Bank transfer</option><option value="BKASH">bKash</option><option value="NAGAD">Nagad</option></select></label><label>Account details<textarea name="account_details" maxlength="200" placeholder="Account holder and bank/account number or mobile wallet number" required></textarea></label><button type="submit" class="button full" ${Number(data.available_balance) < 10 ? 'disabled' : ''}>Submit request</button><p class="form-hint">Double-check the destination account before submitting.</p></form></article><article class="panel"><h2>Payout history</h2>${data.payouts.length ? data.payouts.map(payout => `<div class="payout-record"><div class="panel-heading"><strong>${amount(payout.amount)}</strong><span class="pill ${payout.status === 'PAID' ? 'success' : payout.status === 'REJECTED' ? 'error' : 'warning'}">${esc(payout.status.toLowerCase())}</span></div><p>${esc(methods[payout.payout_method] || payout.payout_method)} · ${esc(date(payout.requested_at))}</p>${payout.admin_note ? `<p>${esc(payout.admin_note)}</p>` : ''}</div>`).join('') : '<div class="journey-empty"><span aria-hidden="true">↗</span><strong>Your payout history starts here.</strong><p>Track each request from review through payment.</p></div>'}</article></div>`);
@@ -1495,8 +1495,16 @@
     COMFORT:'An upgraded car for a more comfortable journey.',
     XL:'A larger vehicle with extra space for your journey.'
   };
-  function syncVehicleChoice() {
+  function syncVehicleChoice(passengers = $('#passenger-count')?.value || 1) {
     const selected = $('#vehicle-class')?.value;
+    const count = $('#passenger-count');
+    if (count) {
+      const capacity = {MOTO:1, STANDARD:2, COMFORT:2, XL:6}[selected] || 1;
+      count.replaceChildren(...Array.from({length:capacity}, (_, i) => new Option(
+        i === 0 ? '1 passenger' : `${i + 1} passengers`, String(i + 1)
+      )));
+      count.value = String(Math.min(capacity, Math.max(1, Number(passengers) || 1)));
+    }
     document.querySelectorAll('[name="ride_choice"]').forEach(input => { input.checked = input.value === selected; });
     if ($('#ride-choice-note')) ui.text($('#ride-choice-note'), vehicleDescriptions[selected] || vehicleDescriptions.STANDARD);
   }
@@ -1555,7 +1563,7 @@
   let clearedRoute = null;
   function routeDraft() {
     const form = $('#quote-form');
-    return {fields:Object.fromEntries([...routeFields, 'vehicle_class'].map(name => [name, form.elements[name].value])), stops:bookingStops.map(stop => ({...stop})), savedAt:Date.now()};
+    return {fields:Object.fromEntries([...routeFields, 'vehicle_class', 'passenger_count'].map(name => [name, form.elements[name].value])), stops:bookingStops.map(stop => ({...stop})), savedAt:Date.now()};
   }
   function showRouteRecovery(message, undo = false) {
     ui.text($('#route-recovery-message'), message);
@@ -1584,7 +1592,7 @@
     }
     const vehicle = saved.fields?.vehicle_class;
     if (Object.hasOwn(vehicleDescriptions, vehicle) && !new URLSearchParams(location.search).has('vehicle')) {
-      ui.value($('#vehicle-class'), vehicle); syncVehicleChoice();
+      ui.value($('#vehicle-class'), vehicle); syncVehicleChoice(saved.fields.passenger_count || 1);
     }
     bookingStops = Array.isArray(saved.stops) ? saved.stops.filter(stop => stop && typeof stop.label === 'string' && stop.label.trim() && stop.label.length <= 200 && stop.latitude != null && stop.longitude != null && stop.latitude !== '' && stop.longitude !== '' && Number.isFinite(Number(stop.latitude)) && Math.abs(Number(stop.latitude)) <= 90 && Number.isFinite(Number(stop.longitude)) && Math.abs(Number(stop.longitude)) <= 180).slice(0, 8) : [];
     renderBookingStops(); invalidateQuote();
@@ -1695,7 +1703,7 @@
   }
   if (bookingTypeSelect && scheduleRow) {
     const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    ui.text($('#schedule-timezone'), `Times use your device timezone (${zone}). Book more than 15 minutes and up to 7 days ahead. Driver availability is not guaranteed.`);
+    ui.text($('#schedule-timezone'), `Times use your device timezone (${zone}). Book more than 15 minutes and up to 7 days ahead. Rider availability is not guaranteed.`);
     bookingTypeSelect.addEventListener('change', () => {
       invalidateQuote();
       const isSchedule = bookingTypeSelect.value === 'SCHEDULE';
@@ -1736,10 +1744,11 @@
         <div class="fare-meta">
           <span>≈ ${esc(quote.distance_km)} km</span>
           <span>≈ ${quote.estimated_minutes} min</span>
-          <span class="pill success">Private ride</span>
-          ${quote.vehicle_class ? `<span class="pill">${esc({STANDARD:'Nori Car',MOTO:'Nori Moto',COMFORT:'Comfort',XL:'Nori XL'}[quote.vehicle_class] || quote.vehicle_class)}</span>` : ''}
+          <span>${esc(quote.passenger_count)} passenger${quote.passenger_count === 1 ? '' : 's'}</span>
+          ${quote.vehicle_class ? `<span class="pill">${esc({STANDARD:'Nori Car',MOTO:'Nori Moto',COMFORT:'Premium car',XL:'Nori XL'}[quote.vehicle_class] || quote.vehicle_class)}</span>` : ''}
         </div>
-        ${quote.surge_multiplier && Number(quote.surge_multiplier) > 1 ? `<div class="pill warning" style="margin:6px 0;display:inline-block;">⚡ Surge pricing active (×${quote.surge_multiplier})</div>` : ''}
+        <p>Distance fare ${amount(quote.distance_fare,quote.currency)} at ৳${esc(quote.rate_per_km)}/km<br>
+        VAT (15%) ${amount(quote.vat_amount,quote.currency)}<br>Service charge ${amount(quote.service_charge,quote.currency)}</p>
         <p class="form-hint">Road distance and travel time are estimates. This trip is reserved exclusively for you.</p>
         <p id="fare-validity" class="fare-validity" data-motion-quiet></p>
         <div id="booking-preferences-preview">${preferencesSummary(bookingPreferences())}</div>
@@ -1751,17 +1760,17 @@
           </div>
           <div id="promo-status" role="status" hidden></div>
           <div class="promo-links"><a href="/offers/">Explore your coupons ↗</a><button type="button" class="plain-link" id="remove-coupon" hidden>Remove coupon</button></div>
-          <p class="form-hint">One use per rider. A confirmed booking uses the coupon, even if cancelled.</p>
+          <p class="form-hint">One use per customer. A confirmed booking uses the coupon, even if cancelled.</p>
         </div>
         <label>Payment method
           <select id="payment-method">
-            <option value="CASH">Cash · pay your driver</option>
+            <option value="CASH">Cash · pay your rider</option>
             <option value="WALLET">Nori Wallet · prepay with demo credits</option>
             <option value="SSL_DEMO">SSLCOMMERZ · demo prepayment</option>
             ${config.cardPayments ? '<option value="CARD">Card · pay after your trip</option>' : ''}
           </select>
         </label>
-        <p id="payment-hint" class="form-hint" aria-live="polite">Pay your driver in cash after the trip.</p>
+        <p id="payment-hint" class="form-hint" aria-live="polite">Pay your rider in cash after the trip.</p>
         <button type="button" id="booking-wallet-link" class="plain-link" hidden>Open Nori Wallet to top up →</button>
         <button id="request-ride" class="button full">${isSchedule ? 'Confirm scheduled ride' : 'Request a ride'} <span>→</span></button>
       </div>
@@ -1778,7 +1787,7 @@
       const demo = isDemoMethod(method);
       ui.hide($('#booking-wallet-link'), method !== 'WALLET');
       ui.text($('#request-ride'), demo ? (isSchedule ? 'Prepay & reserve · demo →' : 'Prepay & request ride · demo →') : (isSchedule ? 'Confirm scheduled ride →' : 'Request a ride →'));
-      ui.text($('#payment-hint'), method === 'SSL_DEMO' ? 'Demo bKash, Nagad, card, or bank checkout. Pay before booking; cancellations get a full simulated refund.' : method === 'WALLET' ? 'Pay before booking with Nori Wallet demo credits. Checking balance…' : method === 'CASH' ? 'Pay your driver in cash after the trip.' : 'Pay by card after your trip.');
+      ui.text($('#payment-hint'), method === 'SSL_DEMO' ? 'Demo bKash, Nagad, card, or bank checkout. Pay before booking; cancellations get a full simulated refund.' : method === 'WALLET' ? 'Pay before booking with Nori Wallet demo credits. Checking balance…' : method === 'CASH' ? 'Pay your rider in cash after the trip.' : 'Pay by card after your trip.');
       if (method === 'WALLET') {
         try {
           const wallet = await api('payments/wallet/');
@@ -1866,7 +1875,7 @@
         state.selected = booked;
         state.quote = null;
         ui.hide($('#quote-result'), true);
-        toast('Finding a nearby driver for you.');
+        toast('Finding a nearby rider for you.');
         await sync();
       }
     }));
@@ -1919,7 +1928,7 @@
     if (button.dataset.emptyAction === 'reset-history') $('#history-filters').reset();
     if (button.dataset.emptyAction === 'ride') changeTab('ride').then(() => { window.NoriBookingSheet?.expand(); $('#destination-label')?.focus(); }).catch(error => toast(error.message, true));
   });
-  onForm('#driver-profile-form', async data => { state.profile = await api('drivers/profile/', {method:state.profile ? 'PATCH' : 'POST', data}); setDriverProfile(state.profile); toast('Driver information saved for review.'); });
+  onForm('#driver-profile-form', async data => { state.profile = await api('drivers/profile/', {method:state.profile ? 'PATCH' : 'POST', data}); setDriverProfile(state.profile); toast('Rider information saved for review.'); });
   onForm('#driver-document-form', async (_, form) => {
     const file = form.elements.file.files[0];
     if (!file || file.size > 3 * 1024 * 1024) throw new Error('Choose a document up to 3 MB.');

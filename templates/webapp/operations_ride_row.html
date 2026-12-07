@@ -4,14 +4,14 @@
     <small>{{ ride.created_at|date:'M j, Y' }}<br>{{ ride.created_at|date:'H:i T' }}</small>
   </td>
   <td class="data-route"><strong>{{ ride.quote.pickup_label }}</strong><span class="data-destination">{{ ride.quote.destination_label }}</span><small>{{ ride.quote.distance_km }} km · {{ ride.quote.estimated_minutes }} min estimated</small></td>
-  <td><strong>{{ ride.rider.username }}</strong><small>Driver: {{ ride.driver.username|default:'Not assigned' }}</small></td>
+  <td><strong>{{ ride.rider.username }}</strong><small>Rider: {{ ride.driver.username|default:'Not assigned' }}</small></td>
   <td>
     <span class="pill {% if ride.status == 'COMPLETED' %}success{% elif ride.status == 'CANCELLED' %}error{% else %}warning{% endif %}">{{ ride.get_status_display }}</span>
     {% if ride.status == 'CANCELLED' %}
       <p class="form-hint">{{ ride.cancellation_reason }}<br>Cancellation fee: {{ ride.quote.currency }} {{ ride.cancellation_fee }}</p>
     {% elif workspace_access.cancel and ride.status != 'COMPLETED' and ride.status != 'IN_PROGRESS' %}
       <details class="ops-cancel"><summary>Cancel trip</summary>
-        <p class="form-hint">No cancellation fee. Any demo prepayment returns to the rider's wallet. Both participants are notified.</p>
+        <p class="form-hint">No cancellation fee. Any demo prepayment returns to the customer's wallet. Both participants are notified.</p>
         <form method="post" action="{% url 'webapp:operations-ride-cancel' ride.pk %}">{% csrf_token %}
           <label>Reason<textarea name="reason" maxlength="250" rows="2" required></textarea></label>
           <label class="confirmation-check"><input type="checkbox" name="confirmed" value="yes" required><span>I reviewed this trip and want to cancel it.</span></label>

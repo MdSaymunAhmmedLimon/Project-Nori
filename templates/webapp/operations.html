@@ -11,7 +11,7 @@
       <div class="eyebrow"><span class="status-dot"></span>THE BIG PICTURE</div>
       <h1>Admin dashboard</h1>
     </div>
-    <a class="button" href="/operations/drivers/">Review drivers ↗</a>
+    <a class="button" href="/operations/drivers/">Review riders ↗</a>
   </div>
 
   {% include 'webapp/operations_nav.html' %}
@@ -31,15 +31,15 @@
       <strong>{{ completed_count }}</strong>
     </article>
     <article class="metric">
-      <span>Online drivers</span>
+      <span>Online riders</span>
       <strong>{{ online_drivers }}</strong>
     </article>
     <article class="metric">
-      <span>Approved drivers</span>
+      <span>Approved riders</span>
       <strong>{{ approved_drivers }}</strong>
     </article>
     <article class="metric">
-      <span>Drivers awaiting review</span>
+      <span>Riders awaiting review</span>
       <strong>{{ pending_count }}</strong>
       <a href="/operations/drivers/">Review profiles &rarr;</a>
     </article>
@@ -54,14 +54,14 @@
   {% if perms.rides.view_lostitem or perms.rides.change_lostitem %}
   <div class="panel">
     <div class="panel-heading"><div><h2>Lost-item reports</h2><p class="muted">{{ open_lost_items }} open report{{ open_lost_items|pluralize }} awaiting follow-up.</p></div><a class="button secondary" href="{% url 'admin:rides_lostitem_changelist' %}">Manage lost items</a></div>
-    <p class="form-hint">Update report statuses to keep riders informed. Staff notes remain private.</p>
+    <p class="form-hint">Update report statuses to keep customers informed. Staff notes remain private.</p>
   </div>
   {% endif %}
   <div class="panel">
     <div class="panel-heading">
       <div>
         <h2>Revenue summary</h2>
-        <p class="muted" style="margin-bottom: 0;">30-day transaction volume, payment methods, and platform fees</p>
+        <p class="muted" style="margin-bottom: 0;">30-day transaction volume, payment methods, and fees and VAT</p>
       </div>
       <span class="pill success">Last 30 Days</span>
     </div>
@@ -70,7 +70,7 @@
     <div style="margin-bottom: 24px;">
       <span class="eyebrow" style="margin-bottom: 8px;">ALL-TIME COLLECTED REVENUE</span>
       {% for row in revenue %}
-      <p style="margin-bottom: 6px;"><strong>{{ row.currency }} {{ row.gross|floatformat:2 }}</strong> collected &middot; <strong>{{ row.currency }} {{ row.fees|floatformat:2 }}</strong> in platform fees</p>
+      <p style="margin-bottom: 6px;"><strong>{{ row.currency }} {{ row.gross|floatformat:2 }}</strong> collected &middot; <strong>{{ row.currency }} {{ row.fees|floatformat:2 }}</strong> in fees and VAT</p>
       {% empty %}
       <p class="muted">Payment totals will appear after completed rides are paid.</p>
       {% endfor %}
@@ -85,7 +85,7 @@
           <strong style="font-size: 20px; font-family: Manrope, sans-serif;">{{ revenue_30d_total|floatformat:2 }}</strong>
         </div>
         <div style="background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 14px 18px;">
-          <span class="muted" style="display: block; font-size: 11px; margin-bottom: 4px;">Platform Fees</span>
+          <span class="muted" style="display: block; font-size: 11px; margin-bottom: 4px;">Fees and VAT</span>
           <strong style="font-size: 20px; font-family: Manrope, sans-serif;">{{ revenue_30d_fees|floatformat:2 }}</strong>
         </div>
         <div style="background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 14px 18px;">
@@ -128,7 +128,7 @@
     <div class="panel-heading">
       <div>
         <h2>SOS Alerts</h2>
-        <p class="muted" style="margin-bottom: 0;">Real-time emergency incident reports from riders and drivers</p>
+        <p class="muted" style="margin-bottom: 0;">Real-time emergency incident reports from customers and riders</p>
       </div>
       <div>
         {% if unresolved_sos > 0 %}
@@ -193,8 +193,8 @@
   <div class="panel">
     <div class="panel-heading">
       <div>
-        <h2>Driver verification queue</h2>
-        <p class="muted" style="margin-bottom: 0;">Driver registrations awaiting document verification and approval</p>
+        <h2>Rider verification queue</h2>
+        <p class="muted" style="margin-bottom: 0;">Rider registrations awaiting document verification and approval</p>
       </div>
       <a class="plain-link" href="/operations/drivers/">View all applications &rarr;</a>
     </div>
@@ -243,7 +243,7 @@
     {% else %}
     <div class="empty-state">
       <span class="empty-icon">✓</span>
-      <p>Verification queue is clear. No drivers currently awaiting review.</p>
+      <p>Verification queue is clear. No riders currently awaiting review.</p>
     </div>
     {% endif %}
   </div>
@@ -300,8 +300,8 @@
         <thead>
           <tr>
             <th>Ride ID</th>
+            <th>Customer</th>
             <th>Rider</th>
-            <th>Driver</th>
             <th>Reason</th>
             <th>Cancelled at</th>
           </tr>
@@ -405,8 +405,8 @@
         <thead>
           <tr>
             <th>Trip</th>
+            <th>Customer</th>
             <th>Rider</th>
-            <th>Driver</th>
             <th>Status</th>
             <th>Fare</th>
           </tr>

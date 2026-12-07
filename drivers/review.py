@@ -28,13 +28,13 @@ def audit(user, obj, message):
 def approval_errors(profile):
     errors = []
     if not profile.user.is_active or profile.user.role != "DRIVER":
-        errors.append("The driver account must be active.")
+        errors.append("The rider account must be active.")
     if profile.license_expiry_date < timezone.localdate():
         errors.append("The driving license has expired.")
     if not hasattr(profile, "vehicle"):
-        errors.append("The driver must add a vehicle before approval.")
+        errors.append("The rider must add a vehicle before approval.")
     if profile.documents.exclude(review_status="ACCEPTED").exists():
-        errors.append("Accept all submitted documents before approving this driver.")
+        errors.append("Accept all submitted documents before approving this rider.")
     return errors
 
 
@@ -61,7 +61,7 @@ def review_driver(user, profile_id, *, decision, note="", expected_version=None,
     require_staff_permission(user, "drivers.change_driverprofile")
     profile = DriverProfile.objects.select_for_update().filter(pk=profile_id).first()
     if not profile:
-        raise NotFound("Driver profile not found.")
+        raise NotFound("Rider profile not found.")
     check_version(profile, expected_version)
     if decision not in DriverProfile.Verification.values:
         raise ValidationError("Choose approve, needs changes, or awaiting review.")
@@ -69,11 +69,11 @@ def review_driver(user, profile_id, *, decision, note="", expected_version=None,
     if len(note) > 300:
         raise ValidationError("Review notes must be 300 characters or fewer.")
     if decision == "REJECTED" and not note:
-        raise ValidationError("Explain what the driver needs to correct.")
+        raise ValidationError("Explain what the rider needs to correct.")
     if decision == "APPROVED":
         from accounts.models import PositionInvitation
         if not position_review or not PositionInvitation.objects.filter(user_id=profile.user_id, dashboard="DRIVER", status="ACCEPTED", expires_at__gt=timezone.now()).exists():
-            raise Conflict("Invite this driver to the Driver position, wait for their acceptance, then complete the final review in Positions & access.")
+            raise Conflict("Invite this rider to the Rider position, wait for their acceptance, then complete the final review in Positions & access.")
         errors = approval_errors(profile)
         if errors:
             raise ValidationError(errors)
@@ -84,8 +84,8 @@ def review_driver(user, profile_id, *, decision, note="", expected_version=None,
     if decision != "APPROVED":
         profile.is_online = False
     profile.save(update_fields=["verification_status", "review_note", "is_online", "updated_at"])
-    audit(user, profile, f"Driver review: {profile.get_verification_status_display()}. {note}")
-    notify(profile.user_id, f"Driver application: {profile.get_verification_status_display()}. {note}".strip()[:250])
+    audit(user, profile, f"Rider review: {profile.get_verification_status_display()}. {note}")
+    notify(profile.user_id, f"Rider application: {profile.get_verification_status_display()}. {note}".strip()[:250])
     return profile
 
 

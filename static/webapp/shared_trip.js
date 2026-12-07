@@ -9,8 +9,8 @@
   const driver = document.querySelector('#share-driver');
   const location = document.querySelector('#share-location');
   const labels = {
-    REQUESTED: 'Ride requested', SEARCHING: 'Finding a driver', ACCEPTED: 'Driver assigned',
-    DRIVER_ARRIVING: 'Driver on the way', DRIVER_ARRIVED: 'Driver has arrived',
+    REQUESTED: 'Ride requested', SEARCHING: 'Finding a rider', ACCEPTED: 'Rider assigned',
+    DRIVER_ARRIVING: 'Rider on the way', DRIVER_ARRIVED: 'Rider has arrived',
     IN_PROGRESS: 'Trip in progress', COMPLETED: 'Trip complete', CANCELLED: 'Trip cancelled',
   };
   let timer, driverSignature, locationSignature;
@@ -25,7 +25,7 @@
       ui.text(document.querySelector('#share-pickup'), trip.pickup);
       ui.text(document.querySelector('#share-destination'), trip.destination);
       ui.hide(details, false);
-      ui.text(message, trip.location ? 'The driver’s location is updating while the ride is active.' : 'Location updates will appear when the driver is assigned and shares a recent location.');
+      ui.text(message, trip.location ? 'The rider’s location is updating while the ride is active.' : 'Location updates will appear when the rider is assigned and shares a recent location.');
       ui.hide(driver, !trip.driver);
       if (driverSignature !== JSON.stringify(trip.driver)) ui.change(driver, () => {
         driverSignature = JSON.stringify(trip.driver);
@@ -51,7 +51,7 @@
           link.href = `https://www.openstreetmap.org/?mlat=${encodeURIComponent(trip.location.latitude)}&mlon=${encodeURIComponent(trip.location.longitude)}#map=16/${encodeURIComponent(trip.location.latitude)}/${encodeURIComponent(trip.location.longitude)}`;
           link.rel = 'noopener noreferrer';
           link.target = '_blank';
-          ui.text(link, 'Open latest driver location on map');
+          ui.text(link, 'Open latest rider location on map');
           location.append(link, document.createTextNode(` · Updated ${new Date(trip.location.updated_at).toLocaleTimeString()}`));
         }
       });

@@ -72,7 +72,7 @@ def invite(actor, *, user_id, category_id, note=""):
     if len(note) > 500:
         raise ValidationError("Use at most 500 characters.")
     if category.dashboard == "DRIVER" and target.role != "DRIVER":
-        raise ValidationError("The recipient must have a driver account and submit their driving credentials first.")
+        raise ValidationError("The recipient must have a rider account and submit their driving credentials first.")
     expired = PositionInvitation.objects.select_for_update().filter(user=target, status__in=["INVITED", "ACCEPTED"], expires_at__lte=timezone.now())
     for old in expired:
         old.status = "EXPIRED"
@@ -153,7 +153,7 @@ def decide(actor, invitation_id, *, decision, note, expected_version):
             from drivers.models import DriverProfile
             profile = DriverProfile.objects.filter(user=target).first()
             if not profile:
-                raise Conflict("The driver must submit a profile, license and vehicle before final approval.")
+                raise Conflict("The rider must submit a profile, license and vehicle before final approval.")
             review_driver(actor, profile.pk, decision="APPROVED", note=note[:300], position_review=True)
         previous = PositionAssignment.objects.select_for_update().filter(user=target, revoked_at__isnull=True).first()
         if previous:
@@ -189,7 +189,7 @@ def revoke(actor, user_id, *, reason):
         from drivers.models import DriverProfile
         from rides.models import ACTIVE_STATUSES, Ride
         if Ride.objects.filter(driver=target, status__in=ACTIVE_STATUSES).exists():
-            raise Conflict("Finish or cancel the driver's active trip before revoking this position.")
+            raise Conflict("Finish or cancel the rider's active trip before revoking this position.")
         DriverProfile.objects.filter(user=target).update(is_online=False, verification_status="PENDING")
     assignment.revoked_at, assignment.revoked_by, assignment.revoke_reason = timezone.now(), actor, reason.strip()
     assignment.save(update_fields=["revoked_at", "revoked_by", "revoke_reason"])

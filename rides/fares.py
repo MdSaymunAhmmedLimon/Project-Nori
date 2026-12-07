@@ -2,6 +2,18 @@
 from decimal import Decimal
 from .geo import money
 
+VEHICLE_RATES = {"MOTO": 15, "STANDARD": 25, "COMFORT": 30, "XL": 33}
+PASSENGER_LIMITS = {"MOTO": 1, "STANDARD": 2, "COMFORT": 2, "XL": 6}
+
+
+def quote_charges(distance, vehicle_class):
+    rate = VEHICLE_RATES[vehicle_class]
+    subtotal = money(distance * rate)
+    vat = money(subtotal * Decimal("0.15"))
+    service = Decimal("40.00")
+    return {"rate_per_km": rate, "distance_fare": subtotal, "vat_amount": vat,
+            "service_charge": service, "fare": subtotal + vat + service}
+
 
 def fare_summary(booking):
     usage = getattr(booking, "promo_usage", None)

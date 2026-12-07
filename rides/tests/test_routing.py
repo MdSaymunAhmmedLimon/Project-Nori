@@ -109,13 +109,12 @@ class RoadQuoteTests(APITestCase):
                       'destination_latitude': '23.780600', 'destination_longitude': '90.419300'}
         self.http.side_effect = lambda *args, **kwargs: response()
 
-    @override_settings(FARE_BASE='50', FARE_PER_KM='22', FARE_MINIMUM='80')
     def test_quote_fare_duration_and_geometry_use_same_road_route(self):
         result = self.client.post('/api/rides/quotes/', self.route)
         self.assertEqual(result.status_code, 201, result.data)
         self.assertEqual(result.data['distance_km'], '8.75')
         self.assertEqual(result.data['estimated_minutes'], 18)
-        self.assertEqual(result.data['fare'], '242.50')
+        self.assertEqual(result.data['fare'], '291.56')
         quote = RideQuote.objects.get()
         self.assertEqual(quote.route_geometry, GEOMETRY)
         self.assertEqual(result.data['route_geometry'], GEOMETRY)
@@ -127,6 +126,26 @@ class RoadQuoteTests(APITestCase):
         self.assertIn('90.412500,23.810300;90.400000,23.800000;90.419300,23.780600',
                       self.http.call_args.args[0].full_url)
         self.assertEqual(result.data['stops'][0]['label'], 'Stop')
+
+    def test_all_vehicle_tariffs_and_passenger_limits(self):
+        for vehicle, capacity, rate, vat, total in [
+            ("MOTO", 1, 15, "19.69", "190.94"),
+            ("STANDARD", 2, 25, "32.81", "291.56"),
+            ("COMFORT", 2, 30, "39.38", "341.88"),
+            ("XL", 6, 33, "43.31", "372.06"),
+        ]:
+            with self.subTest(vehicle=vehicle):
+                route = {**self.route, "vehicle_class": vehicle, "passenger_count": capacity}
+                response = self.client.post("/api/rides/quotes/", route)
+                self.assertEqual(response.status_code, 201, response.data)
+                self.assertEqual(response.data["passenger_count"], capacity)
+                self.assertEqual(response.data["rate_per_km"], rate)
+                self.assertEqual(response.data["vat_amount"], vat)
+                self.assertEqual(response.data["service_charge"], "40.00")
+                self.assertEqual(response.data["fare"], total)
+                for invalid in (0, capacity + 1):
+                    refused = self.client.post("/api/rides/quotes/", {**route, "passenger_count": invalid})
+                    self.assertEqual(refused.status_code, 400)
 
     def test_quote_rejects_short_or_overlong_road_routes(self):
         for meters in (99, 300001):
@@ -184,3 +203,27 @@ class RoadQuoteTests(APITestCase):
         self.http.side_effect = lambda *args, **kwargs: response(distances=[[1200]])
         dispatch_ride(ride.pk)
         self.assertEqual(ride.offers.count(), 1)
+
+    def test_dispatch_and_accept_require_enough_passenger_seats(self):
+        import uuid
+        from rides.models import Ride
+        from rides.services import accept_offer, Conflict, dispatch_ride
+
+        driver = make_driver("xl-small")
+        vehicle = driver.driver_profile.vehicle
+        vehicle.vehicle_class = "XL"
+        vehicle.seats = 4
+        vehicle.save()
+        quote = self.client.post("/api/rides/quotes/", {**self.route, "vehicle_class": "XL", "passenger_count": 6})
+        ride = Ride.objects.create(rider=self.rider, quote_id=quote.data["id"], request_id=uuid.uuid4(), status="SEARCHING")
+        self.http.side_effect = lambda *args, **kwargs: response(distances=[[1200]])
+        dispatch_ride(ride.pk)
+        self.assertFalse(ride.offers.exists())
+        vehicle.seats = 6
+        vehicle.save()
+        dispatch_ride(ride.pk)
+        offer = ride.offers.get()
+        vehicle.seats = 4
+        vehicle.save()
+        with self.assertRaisesMessage(Conflict, "no longer matches"):
+            accept_offer(driver, offer.pk)

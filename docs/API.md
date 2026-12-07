@@ -459,3 +459,15 @@ Reuse that ID only when retrying the same message. A matching retry returns the
 original message without storing or notifying it again, including after the trip
 ends. Different content with the same ID returns 409. The field is optional for
 older clients; sends without it do not provide this retry guarantee.
+
+
+### Passenger counts and fixed fares
+
+The account role codes remain `RIDER` for a customer booking a trip and `DRIVER` for
+the rider operating the vehicle. Quote requests accept the optional integer
+`passenger_count`, defaulting to one. The limits and BDT rates per road kilometre are
+MOTO (1, ৳15), STANDARD (2, ৳25), COMFORT (2, ৳30), and XL (6, ৳33).
+New quotes return `distance_fare`, `rate_per_km`, `vat_amount` (15% of distance fare),
+and `service_charge` (৳40 per booking). Earlier quotes retain their stored totals.
+For new quotes, `platform_fee` is the combined service charge and VAT withheld
+from rider earnings. Post-trip tips are recorded separately.

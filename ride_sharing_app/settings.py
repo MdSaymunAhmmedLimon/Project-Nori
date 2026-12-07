@@ -2,7 +2,6 @@
 
 import os
 from datetime import timedelta
-from decimal import Decimal
 from pathlib import Path
 
 
@@ -166,13 +165,9 @@ CHANNEL_LAYERS = {
 if REDIS_URL:
     CACHES = {"default": {"BACKEND": "django.core.cache.backends.redis.RedisCache", "LOCATION": REDIS_URL}}
 
-RIDE_CURRENCY = os.environ.get("RIDE_CURRENCY", "BDT").upper()
-FARE_BASE = os.environ.get("FARE_BASE", "50.00")
-FARE_PER_KM = os.environ.get("FARE_PER_KM", "22.00")
-FARE_MINIMUM = os.environ.get("FARE_MINIMUM", "80.00")
+RIDE_CURRENCY = "BDT"
 ROUTING_BASE_URL = os.environ.get("ROUTING_BASE_URL", "https://router.project-osrm.org")
 ROUTING_TIMEOUT_SECONDS = float(os.environ.get("ROUTING_TIMEOUT_SECONDS", "8"))
-PLATFORM_FEE_PERCENT = os.environ.get("PLATFORM_FEE_PERCENT", "15")
 MATCH_RADIUS_KM = float(os.environ.get("MATCH_RADIUS_KM", "10"))
 LOCATION_MAX_AGE_SECONDS = 90
 SEARCH_TIMEOUT_MINUTES = 15
@@ -197,17 +192,10 @@ EMAIL_USE_TLS = os.environ.get("EMAIL_USE_TLS", "True").lower() in {"true", "1",
 EMAIL_USE_SSL = os.environ.get("EMAIL_USE_SSL", "False").lower() in {"true", "1", "yes"}
 EMAIL_TIMEOUT = 10
 DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "Nori <noreply@localhost>")
-SURGE_PRICING_ENABLED = os.environ.get("SURGE_PRICING_ENABLED", "True").lower() in {"true", "1", "yes"}
 ADMINS = [("Operations", os.environ.get("ADMIN_EMAIL", "admin@localhost"))]
 RIDE_CANCELLATION_FEE = os.environ.get("RIDE_CANCELLATION_FEE", "50.00")
 CANCELLATION_GRACE_SECONDS = int(os.environ.get("CANCELLATION_GRACE_SECONDS", "120"))
 REFERRAL_CREDIT_AMOUNT = os.environ.get("REFERRAL_CREDIT_AMOUNT", "50.00")
-VEHICLE_CLASS_MULTIPLIERS = {
-    "MOTO": Decimal("0.65"),
-    "STANDARD": Decimal("1.00"),
-    "COMFORT": Decimal("1.30"),
-    "XL": Decimal("1.70"),
-}
 ALLOW_MULTIPLE_RIDERS_PER_TRIP = os.environ.get("ALLOW_MULTIPLE_RIDERS_PER_TRIP", "False").lower() in {"true", "1", "yes"}
 
 

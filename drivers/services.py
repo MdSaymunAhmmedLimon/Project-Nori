@@ -15,7 +15,7 @@ def set_availability(user, is_online):
     from rides.services import Conflict, driver_is_eligible
     profile = DriverProfile.objects.select_for_update().select_related("user").filter(user=user).first()
     if not profile:
-        raise ValidationError({"detail": "Create your driver profile first."})
+        raise ValidationError({"detail": "Create your rider profile first."})
     if is_online and not driver_is_eligible(profile, require_online=False):
         raise Conflict("An approved profile, valid license, vehicle, and recent location are required to go online.")
     if not is_online and Ride.objects.filter(driver=user, status__in=ASSIGNED_STATUSES).exists():
@@ -33,7 +33,7 @@ def update_location(user, latitude, longitude):
     from rides.models import ASSIGNED_STATUSES, Ride, TrackPoint
     profile = DriverProfile.objects.select_for_update().filter(user=user).first()
     if not profile:
-        raise ValidationError({"detail": "Create your driver profile first."})
+        raise ValidationError({"detail": "Create your rider profile first."})
     profile.latitude, profile.longitude, profile.location_updated_at = latitude, longitude, timezone.now()
     profile.save(update_fields=["latitude", "longitude", "location_updated_at", "updated_at"])
     ride = Ride.objects.filter(driver=user, status__in=ASSIGNED_STATUSES).first()
@@ -49,13 +49,13 @@ def require_editable_driver(user):
     from rides.models import ASSIGNED_STATUSES, Ride
     from rides.services import Conflict
     if Ride.objects.filter(driver=user, status__in=ASSIGNED_STATUSES).exists():
-        raise Conflict("Finish your trip before changing driver or vehicle information.")
+        raise Conflict("Finish your trip before changing rider or vehicle information.")
 
 
 @transaction.atomic
 def create_driver_profile(*, user, **profile_data):
     if user.role != "DRIVER":
-        raise ValidationError({"detail": "Only drivers can create a driver profile."})
+        raise ValidationError({"detail": "Only riders can create a rider profile."})
     return DriverProfile.objects.create(user=user, **profile_data)
 
 
@@ -64,7 +64,7 @@ def create_vehicle(*, user, **vehicle_data):
     try:
         profile = DriverProfile.objects.get(user=user)
     except DriverProfile.DoesNotExist as exc:
-        raise ValidationError({"detail": "Create your driver profile first."}) from exc
+        raise ValidationError({"detail": "Create your rider profile first."}) from exc
     return Vehicle.objects.create(driver=profile, **vehicle_data)
 
 
@@ -102,7 +102,7 @@ def request_payout(user, *, amount, payout_method, account_details):
     from rides.services import Conflict
     profile = DriverProfile.objects.select_for_update().filter(user=user).first()
     if not profile:
-        raise ValidationError({"detail": "Create your driver profile first."})
+        raise ValidationError({"detail": "Create your rider profile first."})
 
     amount = Decimal(str(amount))
     balance = get_driver_balance(user)

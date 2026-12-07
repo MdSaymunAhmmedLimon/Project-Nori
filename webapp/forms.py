@@ -13,7 +13,7 @@ class RegistrationForm(forms.Form):
     last_name = forms.CharField(max_length=150, required=False, label="Last name")
     username = forms.CharField(max_length=150)
     email = forms.EmailField()
-    role = forms.ChoiceField(choices=[("RIDER", "I want to ride"), ("DRIVER", "I want to drive")])
+    role = forms.ChoiceField(choices=[("RIDER", "Customer · book a ride"), ("DRIVER", "Rider · drive and offer rides")])
     security_question = forms.ChoiceField(
         choices=[("", "-- Select a security question (optional) --")] + list(User.SECURITY_QUESTION_CHOICES),
         required=False,

@@ -81,7 +81,7 @@ def listing(request, section):
     context = {"section": section, "q": query, "selected_status": selected, "currency": settings.RIDE_CURRENCY}
     if section == "drivers":
         rows = DriverProfile.objects.select_related("user", "vehicle").order_by("created_at", "pk")
-        context.update(title="Driver applications", subtitle="Review drivers before they can accept rides.", statuses=DriverProfile.Verification.choices)
+        context.update(title="Rider applications", subtitle="Review riders before they can accept rides.", statuses=DriverProfile.Verification.choices)
         if "status" not in request.GET:
             selected = "PENDING"
         if selected in DriverProfile.Verification.values:
@@ -90,7 +90,7 @@ def listing(request, section):
             rows = rows.filter(Q(user__username__icontains=query) | Q(user__email__icontains=query) | Q(license_number__icontains=query) | Q(vehicle__license_plate__icontains=query))
     elif section == "users":
         rows = User.objects.order_by("-date_joined", "-pk")
-        context.update(title="Users & access", subtitle="Find riders and drivers and manage account access.", statuses=[("active", "Active"), ("inactive", "Inactive"), ("RIDER", "Riders"), ("DRIVER", "Drivers")])
+        context.update(title="Users & access", subtitle="Find customers and riders and manage account access.", statuses=[("active", "Active"), ("inactive", "Inactive"), ("RIDER", "Customers"), ("DRIVER", "Riders")])
         if selected in {"active", "inactive"}:
             rows = rows.filter(is_active=selected == "active")
         elif selected in User.Role.values:
@@ -108,7 +108,7 @@ def listing(request, section):
             rows = rows.filter(Q(rider__username__icontains=query) | Q(driver__username__icontains=query) | Q(quote__pickup_label__icontains=query) | Q(quote__destination_label__icontains=query))
     elif section == "payouts":
         rows = PayoutRequest.objects.select_related("driver__user").order_by("-requested_at", "-pk")
-        context.update(title="Driver payouts", subtitle="Review payout requests and record completed transfers.", statuses=PayoutRequest.Status.choices)
+        context.update(title="Rider payouts", subtitle="Review payout requests and record completed transfers.", statuses=PayoutRequest.Status.choices)
         if selected in PayoutRequest.Status.values:
             rows = rows.filter(status=selected)
         if query:

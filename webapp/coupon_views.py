@@ -33,7 +33,7 @@ class CampaignForm(forms.ModelForm):
         widgets = {name: forms.DateTimeInput(attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M")
                    for name in ("starts_at", "expires_at")}
         labels = {"starts_at": "Starts at (UTC)", "expires_at": "Expires at (UTC)",
-                  "is_public": "Show in the rider coupon wallet", "first_ride_only": "Only before the rider's first completed trip"}
+                  "is_public": "Show in the customer coupon wallet", "first_ride_only": "Only before the customer's first completed trip"}
 
     def clean_code(self):
         return self.cleaned_data["code"].upper()
@@ -55,7 +55,7 @@ class CampaignForm(forms.ModelForm):
 @require_http_methods(["GET", "POST"])
 def wallet(request):
     if request.user.role != "RIDER":
-        return HttpResponseForbidden("The coupon wallet is available to rider accounts.")
+        return HttpResponseForbidden("The coupon wallet is available to customer accounts.")
     form = ClaimForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
         try:

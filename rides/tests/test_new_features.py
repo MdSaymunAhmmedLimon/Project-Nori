@@ -115,7 +115,7 @@ class RidesNewFeaturesTests(APITestCase):
         self.assertEqual(sr.ride.status, Ride.Status.SEARCHING)
 
     # 2. Surge Pricing
-    def test_surge_pricing_applied_to_quote(self):
+    def test_fixed_tariff_ignores_legacy_surge_rules(self):
         self.client.force_authenticate(self.rider)
         current_hour = timezone.now().hour
         SurgePricingRule.objects.create(
@@ -135,7 +135,7 @@ class RidesNewFeaturesTests(APITestCase):
             "destination_longitude": "90.417800",
         })
         self.assertEqual(response.status_code, 201)
-        self.assertEqual(Decimal(str(response.data["surge_multiplier"])), Decimal("1.50"))
+        self.assertEqual(Decimal(str(response.data["surge_multiplier"])), Decimal("1.00"))
 
     # 3. Rider Stats
     def test_rider_stats(self):

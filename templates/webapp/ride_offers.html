@@ -16,7 +16,7 @@
       </form>
     </details>
   {% elif user.role == 'DRIVER' %}
-    <p>An approved driver profile and a current license are required to post an offer.</p>
+    <p>An approved rider profile and a current license are required to post an offer.</p>
   {% endif %}
   {% for offer in offers %}
     <p><strong>{{ offer.origin }} &rarr; {{ offer.destination }}</strong>

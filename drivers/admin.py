@@ -18,7 +18,7 @@ class DriverReviewAdminForm(forms.ModelForm):
         data = super().clean()
         if data.get("verification_status") == "APPROVED":
             if not self.instance.pk or DriverProfile.objects.filter(pk=self.instance.pk).exclude(verification_status="APPROVED").exists():
-                self.add_error("verification_status", "Use Positions & access: invite the driver, obtain acceptance, then complete final approval.")
+                self.add_error("verification_status", "Use Positions & access: invite the rider, obtain acceptance, then complete final approval.")
             if not self.instance.pk:
                 self.add_error("verification_status", "Save the profile and add a vehicle before approval.")
             else:
@@ -39,7 +39,7 @@ class DriverProfileAdmin(admin.ModelAdmin):
     readonly_fields = ("created_at", "updated_at", "is_online", "latitude", "longitude", "location_updated_at")
     actions = ["approve_drivers"]
 
-    @admin.action(description="Approve selected complete driver profiles")
+    @admin.action(description="Approve selected complete rider profiles")
     def approve_drivers(self, request, queryset):
         count = 0
         for profile in queryset:
@@ -48,7 +48,7 @@ class DriverProfileAdmin(admin.ModelAdmin):
             except APIException:
                 continue
             count += 1
-        self.message_user(request, f"Approved {count} complete driver profiles.")
+        self.message_user(request, f"Approved {count} complete rider profiles.")
 
     def save_model(self, request, obj, form, change):
         if obj.verification_status != "APPROVED":

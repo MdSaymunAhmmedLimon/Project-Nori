@@ -28,7 +28,7 @@ def completed_rider_trip(user, ride_id):
 def save_favourite_driver(user, ride_id):
     ride = completed_rider_trip(user, ride_id)
     if not ride.driver or not ride.driver.is_active or ride.driver.role != "DRIVER":
-        raise Conflict("This driver is no longer available to save.")
+        raise Conflict("This rider is no longer available to save.")
     return FavouriteDriver.objects.get_or_create(rider=user, driver=ride.driver)
 
 
@@ -36,7 +36,7 @@ def remove_favourite_driver(user, favourite_id):
     require_role(user, "RIDER")
     favourite = FavouriteDriver.objects.filter(pk=favourite_id, rider=user).first()
     if not favourite:
-        raise NotFound("Favourite driver not found.")
+        raise NotFound("Favourite rider not found.")
     favourite.delete()
 
 

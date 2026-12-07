@@ -17,14 +17,14 @@ from drivers.models import DriverProfile
 from notifications.services import notify, publish
 
 from .geo import distance_km, money
-from .fares import fare_summary
+from .fares import PASSENGER_LIMITS, fare_summary, quote_charges
 from .preferences import booking_preferences
 from .routing import RoutingUnavailable, get_pickup_distances, get_road_route
 from .models import (
     ACTIVE_STATUSES, ASSIGNED_STATUSES, CarpoolPassenger, CarpoolRide,
     PromoCode,
     Rating, Ride, RideEvent, RideMessage, RideOffer, RideQuote, RideStop, RideTip,
-    SavedPlace, ScheduledRide, SOSAlert, SurgePricingRule, TripShareToken,
+    SavedPlace, ScheduledRide, SOSAlert, TripShareToken,
 )
 
 
@@ -66,7 +66,7 @@ def calculate_carbon_emissions(distance_km):
 
 def require_role(user, role):
     if user.role != role:
-        raise PermissionDenied(f"This action requires a {role.lower()} account.")
+        raise PermissionDenied(f"This action requires a {get_user_model().Role(role).label.lower()} account.")
 
 
 def create_quote(user, data):
@@ -74,6 +74,9 @@ def create_quote(user, data):
     data = data.copy()
     stops = data.pop("stops", [])
     vehicle_class = data.pop("vehicle_class", "STANDARD")
+    count = data.get("passenger_count", 1)
+    if vehicle_class not in PASSENGER_LIMITS or not 1 <= count <= PASSENGER_LIMITS[vehicle_class]:
+        raise ValidationError({"passenger_count": "Choose a vehicle with enough passenger seats."})
 
     coords = [(data["pickup_latitude"], data["pickup_longitude"])]
     for s in stops:
@@ -92,20 +95,16 @@ def create_quote(user, data):
     if road_km < Decimal("0.1") or road_km > 300:
         raise ValidationError({"detail": "Choose a road route between 100 metres and 300 km long."})
 
-    surge = get_active_surge_multiplier()
-    class_multiplier = getattr(settings, "VEHICLE_CLASS_MULTIPLIERS", {}).get(vehicle_class, Decimal("1.00"))
-
     estimated = money(road_km)
-    base_fare = max(Decimal(settings.FARE_MINIMUM), Decimal(settings.FARE_BASE) + estimated * Decimal(settings.FARE_PER_KM))
-    fare = money(base_fare * surge * class_multiplier)
+    charges = quote_charges(estimated, vehicle_class)
 
     quote = RideQuote.objects.create(
         rider=user, **data, distance_km=estimated,
         estimated_minutes=max(1, math.ceil(route["duration_seconds"] / 60)),
         route_geometry=route["geometry"],
-        fare=fare, platform_fee=money(fare * Decimal(settings.PLATFORM_FEE_PERCENT) / 100),
+        **charges, platform_fee=charges["service_charge"] + charges["vat_amount"],
         currency=settings.RIDE_CURRENCY, expires_at=timezone.now() + timedelta(minutes=10),
-        surge_multiplier=surge, vehicle_class=vehicle_class,
+        vehicle_class=vehicle_class,
     )
     for idx, s in enumerate(stops, start=1):
         RideStop.objects.create(quote=quote, stop_order=idx, **s)
@@ -134,7 +133,7 @@ def expire_searches(user=None):
         from payments.demo import refund_quote
         refund_quote(ride.quote_id)
         ride.cancelled_at = timezone.now()
-        ride.cancellation_reason = "No driver accepted within the search window. Please request again."
+        ride.cancellation_reason = "No rider accepted within the search window. Please request again."
         record_status(ride, Ride.Status.CANCELLED, ride.cancellation_reason)
         count += 1
     return count
@@ -234,7 +233,7 @@ def dispatch_ride(ride_id):
         license_expiry_date__gte=timezone.localdate(), vehicle__isnull=False,
         location_updated_at__gte=timezone.now() - timedelta(seconds=settings.LOCATION_MAX_AGE_SECONDS),
         latitude__isnull=False, longitude__isnull=False,
-        vehicle__vehicle_class=vclass,
+        vehicle__vehicle_class=vclass, vehicle__seats__gte=ride.quote.passenger_count,
     ).exclude(user_id__in=busy)
 
     nearby = []
@@ -266,7 +265,7 @@ def dispatch_ride(ride_id):
             defaults={"distance_km": money(distance), "expires_at": timezone.now() + timedelta(seconds=settings.OFFER_TIMEOUT_SECONDS)},
         )
         if created:
-            notify(driver_id, "A nearby rider is looking for a ride.", ride.id)
+            notify(driver_id, "A nearby customer is looking for a ride.", ride.id)
 
 
 def dispatch_waiting():
@@ -288,6 +287,8 @@ def accept_offer(user, offer_id):
     ride = Ride.objects.select_for_update().get(pk=offer.ride_id)
     if ride.driver_id == user.pk and ride.status in ASSIGNED_STATUSES:
         return ride
+    if profile.vehicle.vehicle_class != ride.quote.vehicle_class or profile.vehicle.seats < ride.quote.passenger_count:
+        raise Conflict("Your vehicle no longer matches this booking.")
     if (offer.rejected_at or offer.expires_at <= timezone.now() or ride.status != Ride.Status.SEARCHING
             or ride.created_at < timezone.now() - timedelta(minutes=settings.SEARCH_TIMEOUT_MINUTES)):
         raise Conflict("This ride offer is no longer available.")
@@ -398,7 +399,7 @@ def transition_ride(user, ride_id, action, reason="", expected_cancellation_fee=
             publish(driver_id, "offers_changed")
         return ride
     if ride.driver_id != user.pk:
-        raise PermissionDenied("Only the assigned driver can advance a trip.")
+        raise PermissionDenied("Only the assigned rider can advance a trip.")
     transitions = {
         "arriving": (Ride.Status.ACCEPTED, Ride.Status.DRIVER_ARRIVING, None),
         "arrived": (Ride.Status.DRIVER_ARRIVING, Ride.Status.DRIVER_ARRIVED, "arrived_at"),
@@ -510,23 +511,6 @@ def resolve_sos(admin_user, alert_id):
     alert.resolved_by = admin_user
     alert.save(update_fields=["resolved_at", "resolved_by"])
     return alert
-
-
-def get_active_surge_multiplier():
-    """Return the highest applicable surge multiplier right now, or Decimal('1')."""
-    if not getattr(settings, 'SURGE_PRICING_ENABLED', True):
-        return Decimal('1')
-    now = timezone.now()
-    hour = now.hour
-    dow = now.weekday()
-    rule = SurgePricingRule.objects.filter(
-        is_active=True,
-        hour_start__lte=hour,
-        hour_end__gt=hour,
-    ).filter(
-        Q(day_of_week__isnull=True) | Q(day_of_week=dow)
-    ).order_by("-multiplier").first()
-    return rule.multiplier if rule else Decimal('1')
 
 
 def validate_scheduled_time(scheduled_for):
@@ -653,7 +637,7 @@ def dispatch_due_scheduled_rides(*, user=None, limit=5):
 def create_carpool(user, ride_id, *, total_seats=3, fare_per_seat=None):
     """Enable carpooling on an active ride."""
     if not getattr(settings, "ALLOW_MULTIPLE_RIDERS_PER_TRIP", False):
-        raise Conflict("Only one person can book any trip. Multiple riders per trip are not permitted.")
+        raise Conflict("Only one person can book any trip. Multiple customers per trip are not permitted.")
     ride = Ride.objects.select_for_update().select_related("quote").filter(pk=ride_id).first()
     if not ride or user.pk not in {ride.rider_id, ride.driver_id}:
         raise NotFound("Ride not found.")
@@ -686,7 +670,7 @@ def join_carpool(user, carpool_id, *, seats=1, pickup_label, destination_label):
     """Rider joins an existing carpool."""
     require_role(user, "RIDER")
     if not getattr(settings, "ALLOW_MULTIPLE_RIDERS_PER_TRIP", False):
-        raise Conflict("Only one person can book any trip. Multiple riders cannot join or share this trip.")
+        raise Conflict("Only one person can book any trip. Multiple customers cannot join or share this trip.")
     seats = int(seats)
     if seats < 1:
         raise ValidationError({"seats": "Must request at least 1 seat."})
@@ -697,7 +681,7 @@ def join_carpool(user, carpool_id, *, seats=1, pickup_label, destination_label):
 
     ride = carpool.ride
     if user.pk in {ride.rider_id, ride.driver_id}:
-        raise Conflict("The host rider or driver cannot join as a secondary passenger.")
+        raise Conflict("The host customer or rider cannot join as a secondary passenger.")
 
     if carpool.available_seats < seats:
         raise Conflict(f"Only {carpool.available_seats} seat(s) remaining in this carpool.")
@@ -793,7 +777,7 @@ def send_ride_message(user, ride_id, content, request_id=None):
                 raise Conflict("This message request was already used. Send the edited message as a new request.")
             return existing
     if ride.status not in ASSIGNED_STATUSES or not ride.driver_id:
-        raise Conflict("Messaging is available after a driver accepts and until the ride ends.")
+        raise Conflict("Messaging is available after a rider accepts and until the ride ends.")
 
     if not content:
         raise ValidationError({"content": "Message content cannot be blank."})

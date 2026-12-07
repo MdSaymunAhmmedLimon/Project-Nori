@@ -27,6 +27,11 @@ class RideQuote(models.Model):
     currency = models.CharField(max_length=3)
     surge_multiplier = models.DecimalField(max_digits=4, decimal_places=2, default=1)
     vehicle_class = models.CharField(max_length=10, default="STANDARD")
+    passenger_count = models.PositiveSmallIntegerField(default=1)
+    rate_per_km = models.PositiveSmallIntegerField(null=True)
+    distance_fare = models.DecimalField(max_digits=10, decimal_places=2, null=True)
+    vat_amount = models.DecimalField(max_digits=10, decimal_places=2, null=True)
+    service_charge = models.DecimalField(max_digits=10, decimal_places=2, null=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     expires_at = models.DateTimeField()
@@ -35,10 +40,10 @@ class RideQuote(models.Model):
 class Ride(models.Model):
     class Status(models.TextChoices):
         REQUESTED = "REQUESTED", "Requested"
-        SEARCHING = "SEARCHING", "Searching for a driver"
-        ACCEPTED = "ACCEPTED", "Driver assigned"
-        DRIVER_ARRIVING = "DRIVER_ARRIVING", "Driver on the way"
-        DRIVER_ARRIVED = "DRIVER_ARRIVED", "Driver arrived"
+        SEARCHING = "SEARCHING", "Searching for a rider"
+        ACCEPTED = "ACCEPTED", "Rider assigned"
+        DRIVER_ARRIVING = "DRIVER_ARRIVING", "Rider on the way"
+        DRIVER_ARRIVED = "DRIVER_ARRIVED", "Rider arrived"
         IN_PROGRESS = "IN_PROGRESS", "Trip in progress"
         COMPLETED = "COMPLETED", "Completed"
         CANCELLED = "CANCELLED", "Cancelled"
@@ -431,7 +436,7 @@ class TripShareToken(models.Model):
 class LostItem(models.Model):
     class Status(models.TextChoices):
         REPORTED = "REPORTED", "Reported"
-        CONTACTING = "CONTACTING", "Contacting driver"
+        CONTACTING = "CONTACTING", "Contacting rider"
         FOUND = "FOUND", "Found"
         RETURNED = "RETURNED", "Returned"
         NOT_FOUND = "NOT_FOUND", "Not found"

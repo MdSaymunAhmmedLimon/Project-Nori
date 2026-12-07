@@ -163,22 +163,22 @@ def team_dashboard(request):
     from rides.models import ACTIVE_STATUSES, Ride, SOSAlert, LostItem
     cards = []
     if can_view(request.user, "rides.view_sosalert"):
-        cards.append({"label": "Open safety alerts", "count": SOSAlert.objects.filter(resolved_at__isnull=True).count(), "url": "/operations/support/", "description": "Review alerts and follow up on rider safety."})
+        cards.append({"label": "Open safety alerts", "count": SOSAlert.objects.filter(resolved_at__isnull=True).count(), "url": "/operations/support/", "description": "Review alerts and follow up on customer safety."})
     if request.user.has_perm("supportdesk.view_ticket"):
         from supportdesk.models import Ticket
         cards.append({"label": "Open support requests", "count": Ticket.objects.exclude(status="RESOLVED").count(), "url": "/support/queue/", "description": "Take ownership, reply to customers and follow up on unresolved requests."})
     if can_view(request.user, "rides.view_lostitem"):
-        cards.append({"label": "Lost-item reports", "count": LostItem.objects.count(), "url": "/operations/support/?kind=lost", "description": "Help riders reconnect with their belongings."})
+        cards.append({"label": "Lost-item reports", "count": LostItem.objects.count(), "url": "/operations/support/?kind=lost", "description": "Help customers reconnect with their belongings."})
     if can_view(request.user, "rides.view_ride"):
         cards.append({"label": "Active trips", "count": Ride.objects.filter(status__in=ACTIVE_STATUSES).count(), "url": "/operations/rides/?status=active", "description": "Review trip activity and handle cancellations."})
     if can_view(request.user, "accounts.view_user"):
         cards.append({"label": "Active accounts", "count": User.objects.filter(is_active=True).count(), "url": "/operations/users/", "description": "Find accounts and review their details."})
     if can_view(request.user, "drivers.view_driverprofile"):
         from drivers.models import DriverProfile
-        cards.append({"label": "Driver applications", "count": DriverProfile.objects.filter(verification_status="PENDING").count(), "url": "/operations/drivers/", "description": "Check driver credentials and documents."})
+        cards.append({"label": "Rider applications", "count": DriverProfile.objects.filter(verification_status="PENDING").count(), "url": "/operations/drivers/", "description": "Check rider credentials and documents."})
     if can_view(request.user, "drivers.view_payoutrequest"):
         from drivers.models import PayoutRequest
-        cards.append({"label": "Pending payouts", "count": PayoutRequest.objects.filter(status="PENDING").count(), "url": "/operations/payouts/", "description": "Review driver payout requests."})
+        cards.append({"label": "Pending payouts", "count": PayoutRequest.objects.filter(status="PENDING").count(), "url": "/operations/payouts/", "description": "Review rider payout requests."})
     return render(request, "webapp/team_dashboard.html", {"position": position, "cards": cards, "permission_labels": permission_labels(position.invitation.permissions)})
 
 

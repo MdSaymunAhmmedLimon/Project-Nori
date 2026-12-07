@@ -157,7 +157,7 @@ class TripSupportTests(APITestCase):
         self.client.force_authenticate(None)
         self.client.force_login(self.admin)
         url = reverse("admin:rides_lostitem_change", args=[report.pk])
-        self.assertContains(self.client.get(url), "Never shown to riders or drivers")
+        self.assertContains(self.client.get(url), "Never shown to customers or riders")
         response = self.client.post(url, {"status": "RETURNED", "admin_note": "Staff-only note", "description": "Tampered", "_save": "Save"}, format="multipart")
         self.assertEqual(response.status_code, 302)
         report.refresh_from_db()

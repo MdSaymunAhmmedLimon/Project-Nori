@@ -118,7 +118,7 @@ def run_scenarios(browser, base, sessions, candidate, driver, administrator, rid
 
     # Driver positions have the same consent gate plus final credential checks.
     database(lambda: DriverProfile.objects.filter(user=driver).update(verification_status="PENDING", is_online=False))
-    driver_url = send_invite(driver, "Driver")
+    driver_url = send_invite(driver, "Rider")
     accept(driver_page, driver_url)
     approve(driver_url)
     assert database(lambda: DriverProfile.objects.get(user=driver).verification_status) == "APPROVED"
