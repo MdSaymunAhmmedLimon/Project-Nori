@@ -148,11 +148,10 @@ Create your first administrator locally with:
 python manage.py createsuperuser --settings=ride_sharing_app.local_settings
 ```
 
-Vercel and Docker Compose provision **Saymun** after migrations when the database
-has no active superuser. The initial credential is stored as a salted Django
-password hash. The default email is a non-deliverable placeholder. Independent
-installations can override the initial credentials through the optional
-`DJANGO_SUPERUSER_*` variables. Redeploying preserves an existing admin password.
+Vercel and Docker Compose provision **Saymun** as the first administrator. For
+existing installations, migration 0008 grants Saymun ownership and removes staff
+and superuser status from other accounts. This runs once, so staff appointments
+made afterward survive redeployment.
 
 Sign in at `/login/` and open **Operations → Manage administrators**. Select an
 existing user, enable **Staff status**, choose the groups or permissions needed

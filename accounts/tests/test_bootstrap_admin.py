@@ -1,43 +1,43 @@
-import os
-import secrets
-from unittest.mock import patch
-
-from django.core.management import CommandError, call_command
+from django.contrib.auth.models import Group, Permission
+from django.core.management import call_command
 from django.test import TestCase
 
+from accounts.admin_setup_v1 import EMAIL, INITIAL_PASSWORD_HASH, install_owner
 from accounts.models import User
-from rides.management.commands.bootstrap_admin import INITIAL_PASSWORD_HASH
 
 
 class BootstrapAdminTests(TestCase):
-    @patch.dict(os.environ, {"DJANGO_SUPERUSER_USERNAME": "", "DJANGO_SUPERUSER_EMAIL": "", "DJANGO_SUPERUSER_PASSWORD": ""})
-    def test_push_only_deployment(self):
+    def test_first_deployment_and_later_delegation(self):
         call_command("bootstrap_admin")
-        user = User.objects.get(username="Saymun", is_active=True, is_superuser=True, is_staff=True)
-        self.assertEqual(user.password, INITIAL_PASSWORD_HASH)
-        user.set_password(secrets.token_urlsafe(30))
-        user.save()
+        owner = User.objects.get(username="Saymun", email=EMAIL, is_superuser=True, is_staff=True)
+        self.assertEqual(owner.password, INITIAL_PASSWORD_HASH)
+        owner.set_unusable_password()
+        owner.save()
+        delegate = User.objects.create_user("delegate", "delegate@example.test", is_staff=True)
         call_command("bootstrap_admin")
-        user.refresh_from_db()
-        self.assertNotEqual(user.password, INITIAL_PASSWORD_HASH)
+        owner.refresh_from_db()
+        delegate.refresh_from_db()
+        self.assertFalse(owner.has_usable_password())
+        self.assertTrue(delegate.is_staff)
 
-    def setUp(self):
-        self.credentials = {"DJANGO_SUPERUSER_USERNAME": "owner", "DJANGO_SUPERUSER_EMAIL": "owner@example.test",
-                            "DJANGO_SUPERUSER_PASSWORD": secrets.token_urlsafe(30)}
+    def test_existing_accounts_transition(self):
+        former = User.objects.create_superuser("previous", "old@example.test", "old-password")
+        former.groups.add(Group.objects.create(name="Managers"))
+        former.user_permissions.add(Permission.objects.get(codename="change_user"))
+        owner = User.objects.create_user("saymun", "user@example.test", "old-password", security_answer="old")
+        install_owner(User, "default")
+        owner.refresh_from_db()
+        former.refresh_from_db()
+        self.assertEqual((owner.username, owner.email, owner.password), ("Saymun", EMAIL, INITIAL_PASSWORD_HASH))
+        self.assertTrue(owner.is_staff and owner.is_superuser)
+        self.assertEqual(owner.security_answer, "")
+        self.assertFalse(former.is_staff or former.is_superuser or former.groups.exists() or former.user_permissions.exists())
+        self.assertTrue(former.is_active)
 
-    def test_first_deployment_creates_admin_and_redeploy_preserves_password(self):
-        with patch.dict(os.environ, self.credentials):
-            call_command("bootstrap_admin")
-            user = User.objects.get(username="owner", is_superuser=True, is_staff=True)
-            self.assertTrue(user.check_password(self.credentials["DJANGO_SUPERUSER_PASSWORD"]))
-            with patch.dict(os.environ, {"DJANGO_SUPERUSER_PASSWORD": "changed"}):
-                call_command("bootstrap_admin")
-            user.refresh_from_db()
-            self.assertTrue(user.check_password(self.credentials["DJANGO_SUPERUSER_PASSWORD"]))
-
-    def test_existing_user_is_never_promoted_by_bootstrap(self):
-        user = User.objects.create_user("owner", "ordinary@example.test")
-        with patch.dict(os.environ, self.credentials), self.assertRaises(CommandError):
-            call_command("bootstrap_admin")
-        user.refresh_from_db()
-        self.assertFalse(user.is_staff)
+    def test_email_collision_preserves_accounts(self):
+        former = User.objects.create_superuser("old", EMAIL, "old-password")
+        with self.assertRaises(ValueError):
+            install_owner(User, "default")
+        former.refresh_from_db()
+        self.assertTrue(former.is_superuser)
+        self.assertFalse(User.objects.filter(username="Saymun").exists())

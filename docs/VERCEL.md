@@ -195,7 +195,8 @@ After deployment, verify `/`, `/login/`, `/static/webapp/style.css`, and `/healt
 The health endpoint returns HTTP 200 with `{"status":"ok"}` when PostgreSQL and
 Redis respond successfully. `/health/live/` checks the process independently of
 those services. After migrations the build provisions **Saymun** if the database
-has no active superuser. Admin environment variables are optional. Sign in at `/login/` and open
+has no active superuser. Migration 0008 transitions existing installations to
+Saymun as the sole administrator. Sign in at `/login/` and open
 **Manage administrators** to grant staff status and permissions. Then verify rider
 registration, driver approval, and the complete trip workflow.
 
