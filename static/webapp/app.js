@@ -92,7 +92,7 @@
   let initialRideId = new URLSearchParams(location.search).get('ride');
   const paymentNames = {CASH:'COD', CARD:'Card', WALLET:'Nori Wallet · demo', SSL_DEMO:'SSLCOMMERZ · demo'};
   const isDemoMethod = method => ['WALLET', 'SSL_DEMO'].includes(method);
-  let walletPage = 1, walletRequest = 0, checkoutTask = null, checkoutResolve = null, checkoutBusy = false;
+  let walletPage = 1, walletRequest = 0;
 
   async function loadWallet(page = walletPage) {
     const version = ++walletRequest;
@@ -108,17 +108,7 @@
     $('#wallet-prev').dataset.restDisabled = String(!entries.previous);
     $('#wallet-next').dataset.restDisabled = String(!entries.next);
   }
-  function demoCheckout(details, task) {
-    const dialog = $('#demo-checkout');
-    if (dialog.open) return Promise.reject(new Error('Finish the open demo checkout first.'));
-    checkoutTask = task;
-    $('#demo-checkout-form').reset();
-    ui.text($('#demo-checkout-purpose'), details.purpose);
-    ui.text($('#demo-checkout-amount'), `${details.currency} ${Number(details.amount).toFixed(2)}`);
-    ui.text($('#demo-checkout-status'), '');
-    dialog.showModal();
-    return new Promise(resolve => { checkoutResolve = resolve; });
-  }
+  const demoCheckout = window.NoriDemoCheckout;
 
   function toast(message, error = false) {
     clearTimeout(toastTimer);
@@ -985,7 +975,7 @@
     if (config.user.role === 'DRIVER' && actions[ride.status]) { const [action, label] = actions[ride.status]; actionButton = `<button class="button full" data-ride-action="${action}">${label} →</button>`; }
     const canCancel = !['COMPLETED','CANCELLED'].includes(ride.status) && (ride.status !== 'IN_PROGRESS' || (config.user.role === 'DRIVER' && isDemoMethod(ride.payment_method)));
     let payment = ride.payment_method === 'CASH' ? `<div class="receipt">Total cost ${amount(totalFare(ride), ride.quote.currency)} · COD</div>` : '';
-    if (ride.payment) payment = `<div class="receipt"><p><strong>${amount(ride.payment.amount, ride.payment.currency)}</strong> · ${esc(paymentNames[ride.payment.method] || ride.payment.method)}</p><small>${ride.payment.status === 'REFUNDED' ? `Refunded ${amount(ride.payment.refunded_amount, ride.payment.currency)}` : ride.payment.status === 'PAID' ? (ride.payment.is_demo ? 'Prepaid with demo credits · ' : 'Paid · ') + esc(date(ride.payment.paid_at)) : 'Payment pending'}</small>${ride.payment.is_demo ? '<p class="demo-notice">Demo only · no real money charged. This trip does not add to payable rider earnings.</p>' : ''}${ride.payment.status !== 'PAID' && config.user.role === 'DRIVER' && ride.payment.method === 'CASH' ? '<button class="button secondary full" data-payment="cash">Confirm cash received</button>' : ''}${ride.payment.status !== 'PAID' && config.user.role === 'RIDER' && ride.payment.method === 'CARD' ? '<button class="button full" data-payment="checkout">Pay securely by card ↗</button>' : ''}${(completed && ride.payment.method !== 'CASH') || ride.payment.is_demo ? `<a class="plain-link receipt-link" href="/app/rides/${esc(ride.id)}/receipt/">${ride.payment.is_demo ? 'View payment invoice' : ride.payment.status === 'PAID' ? 'View receipt' : 'View trip summary'} ↗</a>` : ''}</div>`;
+    if (ride.payment) payment = `<div class="receipt"><p><strong>${amount(ride.payment.amount, ride.payment.currency)}</strong> · ${esc(paymentNames[ride.payment.method] || ride.payment.method)}</p><small>${ride.payment.status === 'REFUNDED' ? `Refunded ${amount(ride.payment.refunded_amount, ride.payment.currency)}` : ride.payment.status === 'PAID' ? (ride.payment.is_demo ? 'Prepaid with demo credits · ' : 'Paid · ') + esc(date(ride.payment.paid_at)) : 'Payment pending'}</small>${ride.payment.is_demo ? '<p class="demo-notice">Demo only · no real money charged. This trip does not add to payable rider earnings.</p>' : ''}${ride.payment.status !== 'PAID' && config.user.role === 'DRIVER' && ride.payment.method === 'CASH' ? '<button class="button secondary full" data-payment="cash">Confirm cash received</button>' : ''}${ride.payment.status !== 'PAID' && config.user.role === 'RIDER' && ride.payment.method === 'CARD' ? '<button class="button full" data-payment="checkout">Pay securely by card ↗</button>' : ''}${(completed && ride.payment.method !== 'CASH') || ride.payment.is_demo ? `<a class="plain-link receipt-link" href="/app/rides/${esc(ride.id)}/receipt/">${ride.payment.status === 'PAID' ? 'View receipt' : 'View trip summary'} ↗</a>${ride.payment.status === 'PAID' ? ` <a class="plain-link" target="_blank" rel="noopener" href="/app/rides/${esc(ride.id)}/receipt/?print=1">Download receipt</a>` : ''}` : ''}</div>`;
     if (completed && config.user.role === 'DRIVER' && ride.payment_method === 'CASH') {
       payment += '<p><a class="plain-link" href="/app/?workspace=personal#ride-offers">Review COD commission balance</a></p>';
     }
@@ -1406,31 +1396,6 @@
     socket.onerror = () => socket.close();
   }
 
-  const checkoutDialog = $('#demo-checkout');
-  $('#close-demo-checkout').addEventListener('click', () => { if (!checkoutBusy) checkoutDialog.close(); });
-  checkoutDialog.addEventListener('cancel', event => { if (checkoutBusy) event.preventDefault(); });
-  checkoutDialog.addEventListener('close', () => {
-    checkoutResolve?.(false); checkoutResolve = null; checkoutTask = null;
-  });
-  $('#demo-checkout-form').addEventListener('submit', async event => {
-    event.preventDefault();
-    if (checkoutBusy || !checkoutTask) return;
-    checkoutBusy = true;
-    const channel = new FormData(event.currentTarget).get('channel');
-    const outcome = event.submitter?.dataset.outcome || 'SUCCESS';
-    const controls = checkoutDialog.querySelectorAll('button, input');
-    controls.forEach(control => { control.disabled = true; });
-    ui.text($('#demo-checkout-status'), 'Processing demo payment…');
-    try {
-      await checkoutTask({demo_channel:channel, demo_outcome:outcome});
-      const resolve = checkoutResolve; checkoutResolve = null;
-      checkoutDialog.close(); resolve?.(true);
-    } catch (error) {
-      ui.text($('#demo-checkout-status'), error.message || 'Unable to finish demo payment. Please try again.');
-    } finally {
-      checkoutBusy = false; controls.forEach(control => { control.disabled = false; });
-    }
-  });
   onForm('#wallet-topup-form', async data => {
     const requestId = crypto.randomUUID();
     const wallet = await api('payments/wallet/');
@@ -1784,10 +1749,11 @@
             <option value="SSL_DEMO">SSLCOMMERZ · demo prepayment</option>
           </select>
         </label>
-        <a id="quote-invoice" class="plain-link" href="/app/quotes/${quote.id}/invoice/">Review fare invoice ↗</a>
         <p id="payment-hint" class="form-hint" aria-live="polite">Pay your rider in cash after the trip.</p>
         <button type="button" id="booking-wallet-link" class="plain-link" hidden>Open Nori Wallet to top up →</button>
         <button id="request-ride" class="button full">${isSchedule ? 'Confirm scheduled ride' : 'Request a ride'} <span>→</span></button>
+        <a id="quote-invoice" class="plain-link" href="/app/quotes/${quote.id}/invoice/">View unpaid invoice</a>
+        <a id="download-quote" class="plain-link" target="_blank" rel="noopener" href="/app/quotes/${quote.id}/invoice/?print=1">Download unpaid invoice</a>
       </div>
     `);
 
@@ -1796,69 +1762,36 @@
     $('#quote-result').focus({preventScroll:true});
     if (!window.NoriBookingSheet?.reveal($('#quote-result'))) $('#quote-result').scrollIntoView({block:'nearest', behavior:scrollBehavior()});
 
-    $('#quote-invoice').addEventListener('click', async event => {
-      if (event.ctrlKey || event.metaKey || event.shiftKey) return;
-      event.preventDefault();
-      const link = event.currentTarget;
-      const coupon = state.appliedPromo || '';
-      const url = new URL(link.href);
-      url.searchParams.set('coupon', coupon);
-      const dialog = document.createElement('dialog');
-      dialog.className = 'invoice-review';
-      dialog.setAttribute('aria-label', 'Review fare invoice');
-      dialog.innerHTML = '<form method="dialog"><button class="button secondary">Close invoice</button></form><p role="status">Loading your fare invoice…</p>';
-      document.body.append(dialog);
-      dialog.addEventListener('close', () => dialog.remove(), {once:true});
-      dialog.showModal();
-      const status = dialog.querySelector('[role="status"]');
+    function bookingIntent() {
+      const currentIsSchedule = $('#booking-type-select')?.value === 'SCHEDULE';
+      const paymentMethod = $('#payment-method').value;
+      const quoteId = state.quote.id;
+      const scheduledFor = currentIsSchedule ? validateScheduleInput(scheduleInput) : null;
+      return {quote_id:quoteId, payment_method:paymentMethod, ride_preferences:bookingPreferences(), promo_code:state.appliedPromo || '',
+        ...(currentIsSchedule ? {scheduled_for:scheduledFor} : {request_id:state.requestId})};
+    }
+    function invoiceUrl() {
+      const url = new URL('/app/quotes/' + quote.id + '/invoice/', location.origin);
+      url.searchParams.set('method', $('#payment-method').value);
+      url.searchParams.set('coupon', state.appliedPromo || '');
+      return url;
+    }
+    $('#quote-invoice').addEventListener('click', event => {
+      const url = invoiceUrl();
+      event.currentTarget.href = url;
+      // Preserve the actual booking intent, including reservation time and the
+      // original idempotency key. A document opened independently has no draft.
       try {
-        const response = await fetch(url, {credentials:'same-origin'});
-        if (!response.ok) throw new Error('Unable to load this invoice. Close and try again.');
-        const documentCopy = new DOMParser().parseFromString(await response.text(), 'text/html');
-        const invoice = documentCopy.querySelector('.receipt-document');
-        if (!invoice || state.quote?.id !== quote.id) throw new Error('Refresh your fare estimate.');
-        if (!dialog.open) return;
-        dialog.append(invoice);
-        const controls = document.createElement('div');
-        controls.innerHTML = '<label>Payment method<select></select></label><p role="status"></p><button class="button" type="button">Confirm booking</button> <a class="plain-link" target="_blank" rel="noopener">Printable invoice ↗</a>';
-        dialog.append(controls);
-        const method = controls.querySelector('select');
-        const confirm = controls.querySelector('button');
-        const hint = controls.querySelector('p');
-        const original = $('#payment-method');
-        method.replaceChildren(...Array.from(original.options, option => option.cloneNode(true)));
-        method.value = original.value;
-        const update = () => {
-          url.searchParams.set('method', method.value);
-          controls.querySelector('a').href = url;
-          invoice.querySelector('[data-invoice-method]').textContent = method.selectedOptions[0].textContent;
-          const balance = Number(invoice.dataset.walletBalance);
-          const total = Number(invoice.dataset.total);
-          const wallet = method.value === 'WALLET';
-          const compatible = invoice.dataset.walletCurrency === quote.currency;
-          hint.textContent = wallet ? 'Demo wallet balance: ' + invoice.dataset.walletCurrency + ' ' + balance.toFixed(2) +
-            (compatible && balance >= total ? ' · After payment: ' + (balance - total).toFixed(2) : ' · Insufficient eligible balance') :
-            method.value === 'SSL_DEMO' ? 'Simulated checkout. No real funds will move.' : 'Pay your rider after the trip.';
-          confirm.disabled = invoice.dataset.payable !== 'yes' || (wallet && (!compatible || balance < total));
-          confirm.textContent = method.value === 'SSL_DEMO' ? 'Continue to demo checkout' : wallet ? 'Confirm wallet payment and booking' :
-            method.value === 'CARD' ? 'Book with card payment after trip' : 'Confirm booking with cash';
-          if (method.value === 'CARD') hint.textContent = 'Open the trip invoice after completion to pay by card.';
-        };
-        method.addEventListener('change', update);
-        update();
-        status.remove();
-        confirm.addEventListener('click', () => {
-          if (state.quote?.id !== quote.id || (state.appliedPromo || '') !== coupon) {
-            hint.textContent = 'Your fare changed. Close this invoice and review the new quote.';
-            confirm.disabled = true;
-            return;
-          }
-          original.value = method.value;
-          original.dispatchEvent(new Event('change'));
-          dialog.close();
-          $('#request-ride').click();
-        });
-      } catch (error) { status.textContent = error.message; }
+        sessionStorage.removeItem('nori-invoice-booking');
+        if (rideDefaults && !applyingCoupon && state.quote?.id === quote.id) {
+          sessionStorage.setItem('nori-invoice-booking', JSON.stringify(bookingIntent()));
+        }
+      } catch (_) { /* The invoice remains readable without a payable draft. */ }
+    });
+    $('#download-quote').addEventListener('click', event => {
+      const url = invoiceUrl();
+      url.searchParams.set('print', '1');
+      event.currentTarget.href = url;
     });
     $('#booking-wallet-link').addEventListener('click', () => changeTab('wallet').catch(error => toast(error.message, true)));
     $('#payment-method').addEventListener('change', async () => {
@@ -1868,7 +1801,7 @@
       invoice.hidden = false;
       invoice.href = `/app/quotes/${quote.id}/invoice/?method=${method}&coupon=${encodeURIComponent(state.appliedPromo || '')}`;
       ui.hide($('#booking-wallet-link'), method !== 'WALLET');
-      ui.text($('#request-ride'), demo ? (isSchedule ? 'Prepay & reserve · demo →' : 'Prepay & request ride · demo →') : (isSchedule ? 'Confirm scheduled ride →' : 'Request a ride →'));
+      ui.text($('#request-ride'), demo ? (method === 'WALLET' ? 'Confirm Nori Wallet payment' : 'Continue to payment') : (isSchedule ? 'Confirm scheduled ride →' : 'Request a ride →'));
       ui.text($('#payment-hint'), method === 'SSL_DEMO' ? 'Demo bKash, Nagad, card, or bank checkout. Pay before booking; refunds depend on whether the trip has started.' : method === 'WALLET' ? 'Pay before booking with Nori Wallet demo credits. Checking balance…' : method === 'CASH' ? 'Pay your rider in cash after the trip.' : 'Pay by card after your trip.');
       if (method === 'WALLET') {
         try {
@@ -1930,9 +1863,7 @@
       const paymentMethod = $('#payment-method').value;
       const quoteId = state.quote.id;
       const version = state.quoteVersion;
-      const scheduledFor = currentIsSchedule ? validateScheduleInput(scheduleInput) : null;
-      const payload = {quote_id:quoteId, payment_method:paymentMethod, ride_preferences:bookingPreferences(), promo_code:state.appliedPromo || '',
-        ...(currentIsSchedule ? {scheduled_for:scheduledFor} : {request_id:state.requestId})};
+      const payload = bookingIntent();
       let booked;
       const submitBooking = async demo => {
         if (!state.quote || state.quote.id !== quoteId || state.quoteVersion !== version) throw new Error('Your booking changed. Close checkout and get a fresh fare.');
@@ -1957,7 +1888,7 @@
         state.selected = booked;
         state.quote = null;
         ui.hide($('#quote-result'), true);
-        toast('Finding a nearby rider for you.');
+        toast(isDemoMethod(paymentMethod) ? 'Demo payment verified. Finding a nearby rider for you.' : 'Finding a nearby rider for you.');
         await sync();
       }
     }));
@@ -2209,13 +2140,17 @@
     });
     document.querySelectorAll('#ride-offers select[name="method"]').forEach(select => {
       const invoice = select.form.querySelector('[data-offer-invoice]');
-      const channel = select.form.querySelector('[data-offer-channel]');
+      const download = select.form.querySelector('[data-offer-download]');
       const update = () => {
         invoice.hidden = false;
         const url = new URL(invoice.href);
         url.searchParams.set('method', select.value);
         invoice.href = url;
-        channel.hidden = select.value !== 'SSL_DEMO';
+        url.searchParams.set('print', '1');
+        download.href = url;
+        const total = select.form.dataset.currency + ' ' + select.form.dataset.offerPayment;
+        select.form.querySelector('button').textContent = select.value === 'SSL_DEMO' ? 'Continue to payment' :
+          select.value === 'WALLET' ? 'Confirm wallet payment · ' + total : 'Confirm ride · ' + total;
       };
       select.addEventListener('change', update);
       update();

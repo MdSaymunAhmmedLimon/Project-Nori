@@ -99,17 +99,24 @@ def dashboard(request):
             form.is_valid()
     offer_error = ""
     if request.method == "POST" and "confirm_offer" in request.POST:
+        from django.http import JsonResponse
         from rest_framework.exceptions import APIException
         from .ride_offers import confirm_offer
         try:
             ride = confirm_offer(
                 request.user, request.POST.get("confirm_offer"), request.POST.get("method"),
-                request.POST.get("channel"), reviewed_fare=request.POST.get("reviewed_fare"),
+                request.POST.get("channel"), outcome=request.POST.get("demo_outcome", ""),
+                reviewed_fare=request.POST.get("reviewed_fare"),
                 reviewed_departure=request.POST.get("reviewed_departure"),
             )
         except APIException as exc:
             offer_error = str(exc.detail)
+            if request.headers.get("Accept") == "application/json":
+                detail = exc.detail.get("detail", offer_error) if isinstance(exc.detail, dict) else offer_error
+                return JsonResponse({"detail": detail}, status=exc.status_code)
         else:
+            if request.headers.get("Accept") == "application/json":
+                return JsonResponse({"id": str(ride.pk)})
             return redirect(reverse("webapp:dashboard") + f"?ride={ride.pk}")
     elif request.method == "POST":
         if not can_post:

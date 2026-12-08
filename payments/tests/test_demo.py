@@ -229,9 +229,12 @@ class DemoPaymentTests(APITestCase):
         self.client.force_login(self.user)
         invoice = f"/app/quotes/{self.quote.pk}/invoice/?method=WALLET"
         self.assertContains(self.client.get(invoice), "Unpaid fare invoice")
+        self.assertContains(self.client.get(invoice + "&print=1"), "Download unpaid invoice")
+        self.assertFalse(Payment.objects.filter(ride__quote=self.quote).exists())
+        self.assertFalse(hasattr(self.quote, "demo_prepayment"))
         self.topup()
         ride = self.book().data
         self.assertContains(self.client.get(invoice), "Payment receipt")
-        self.assertContains(self.client.get(f"/app/rides/{ride['id']}/receipt/"), "Payment invoice")
+        self.assertContains(self.client.get(f"/app/rides/{ride['id']}/receipt/?print=1"), "Payment receipt")
         self.client.force_login(self.other)
         self.assertEqual(self.client.get(invoice).status_code, 404)

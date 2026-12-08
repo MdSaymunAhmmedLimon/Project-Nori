@@ -17,24 +17,26 @@
 <div><dt>Payment method</dt><dd data-invoice-method>{{ method }}</dd></div></dl>
 <div class="receipt-total"><span>{% if prepaid.status == 'PAID' %}Amount paid{% else %}Fare total{% endif %}</span><strong>{% firstof currency quote.currency %} {{ total }}</strong></div>
 <a class="plain-link" href="{% url 'supportdesk:home' %}">Nori Help &amp; support</a></article>
-{% if offer %}
-<form class="panel invoice-checkout" data-currency="{{ currency }}" action="{% url 'webapp:dashboard' %}?workspace=personal" method="post">
+{% if not expired and not prepaid and request.GET.print != '1' %}
+<form class="panel invoice-checkout" data-currency="{% firstof currency quote.currency %}" {% if quote %}data-quote="{{ quote.pk }}" hidden{% else %}data-offer-payment="{{ offer.fare }}"{% endif %} action="{% url 'webapp:dashboard' %}?workspace=personal" method="post">
   {% csrf_token %}
+  {% if offer %}
   <input type="hidden" name="confirm_offer" value="{{ offer.pk }}">
   <input type="hidden" name="reviewed_fare" value="{{ offer.fare }}">
   <input type="hidden" name="reviewed_departure" value="{{ offer.departure.isoformat }}">
+  {% endif %}
   <label>Payment method<select name="method">
     <option value="CASH">Cash after the trip</option>
+    {% if request.GET.method == 'CARD' %}<option value="CARD">Card after the trip</option>{% endif %}
     <option value="WALLET">Nori Wallet · demo credits</option>
     <option value="SSL_DEMO">SSLCOMMERZ · simulated payment</option>
   </select></label>
-  <label data-offer-channel hidden>Demo payment channel<select name="channel">
-    <option value="BKASH">bKash</option><option value="NAGAD">Nagad</option>
-    <option value="CARD">Card</option><option value="BANK">Bank</option>
-  </select></label>
   <p role="status" data-balance></p>
+  <p role="alert" data-payment-error></p>
   <button class="button" type="submit">Confirm booking with cash</button>
 </form>
+{% if quote %}<a href="{% url 'webapp:dashboard' %}" data-resume-booking>Return to booking</a>{% endif %}
+{% include 'webapp/demo_checkout.html' %}
 {% endif %}
-<button class="button receipt-actions" id="print-receipt">Print / save PDF</button></section>{% endtimezone %}{% endblock %}
-{% block scripts %}<script src="{% static 'webapp/receipt.js' %}" defer></script>{% endblock %}
+<button class="button receipt-actions" id="print-receipt">{% if prepaid.status == 'PAID' %}Download receipt{% elif prepaid %}Download payment document{% else %}Download unpaid invoice{% endif %} · Print / save PDF</button></section>{% endtimezone %}{% endblock %}
+{% block scripts %}<script src="{% static 'webapp/demo-checkout.js' %}" defer></script><script src="{% static 'webapp/receipt.js' %}" defer></script>{% endblock %}

@@ -55,13 +55,14 @@
       {% if offer.fare %} · {{ app_config.currency }} {{ offer.fare }}{% endif %}
     </p>
     {% if user.role == 'RIDER' and offer.coordinates and offer.fare %}
-    <details><summary>Interested in this ride?</summary><form method="post">{% csrf_token %}
+    <details><summary>Interested in this ride?</summary><form method="post" data-offer-payment="{{ offer.fare }}" data-currency="{{ app_config.currency }}">{% csrf_token %}
       <input type="hidden" name="confirm_offer" value="{{ offer.pk }}">
       <input type="hidden" name="reviewed_fare" value="{{ offer.fare }}">
       <input type="hidden" name="reviewed_departure" value="{{ offer.departure.isoformat }}">
       <label>Payment method<select name="method"><option value="CASH">COD</option><option value="WALLET">Nori Wallet (demo)</option><option value="SSL_DEMO">SSLCOMMERZ (demo)</option></select></label>
-      <a class="plain-link" href="{% url 'webapp:offer-invoice' offer.pk %}" data-offer-invoice hidden target="_blank" rel="noopener">Review fare invoice ↗</a>
-      <label hidden data-offer-channel>SSLCOMMERZ demo channel<select name="channel"><option value="BKASH">bKash</option><option value="NAGAD">Nagad</option><option value="CARD">Card</option><option value="BANK">Bank</option></select></label>
+      <a class="plain-link" href="{% url 'webapp:offer-invoice' offer.pk %}" data-offer-invoice>View unpaid invoice</a>
+      <a class="plain-link" href="{% url 'webapp:offer-invoice' offer.pk %}?print=1" data-offer-download target="_blank" rel="noopener">Download unpaid invoice</a>
+      <p role="alert" data-payment-error></p>
       <button class="button">Confirm ride for {{ app_config.currency }} {{ offer.fare }}</button>
     </form></details>{% endif %}
   {% empty %}

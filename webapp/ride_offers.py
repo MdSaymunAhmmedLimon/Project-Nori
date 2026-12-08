@@ -83,7 +83,7 @@ def dashboard_offers(request):
 
 
 @transaction.atomic
-def confirm_offer(customer, offer_id, method, channel, *, reviewed_fare=None, reviewed_departure=None):
+def confirm_offer(customer, offer_id, method, channel, *, outcome="", reviewed_fare=None, reviewed_departure=None):
     from payments.demo import attach_prepayment, prepay_quote
     from rides.geo import money
     from rides.models import ACTIVE_STATUSES, Ride
@@ -115,7 +115,7 @@ def confirm_offer(customer, offer_id, method, channel, *, reviewed_fare=None, re
     quote.fare, quote.platform_fee = offer.fare, money(offer.fare * Decimal("0.20"))
     quote.rate_per_km = quote.distance_fare = quote.vat_amount = quote.service_charge = None
     quote.save()
-    prepaid = prepay_quote(customer, quote, method, demo_channel=channel, demo_outcome="SUCCESS")
+    prepaid = prepay_quote(customer, quote, method, demo_channel=channel, demo_outcome=outcome)
     ride = Ride.objects.create(rider=customer, driver_id=offer.driver_id, quote=quote,
         request_id=uuid.uuid4(), accepted_at=timezone.now(), verification_pin=generate_verification_pin(),
         payment_method=method)

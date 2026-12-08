@@ -3,15 +3,15 @@
 {% block title %}Trip receipt · Nori{% endblock %}
 {% block content %}
 <section class="receipt-page wrap">
-  <div class="receipt-actions"><a class="plain-link" href="{% url 'webapp:dashboard' %}?ride={{ ride.id }}">← Back to trip</a><button class="button secondary small" id="print-receipt" type="button" {% if payment.method == "CASH" %}hidden disabled{% endif %}>Print / save PDF</button></div>
+  <div class="receipt-actions"><a class="plain-link" href="{% url 'webapp:dashboard' %}?ride={{ ride.id }}">← Back to trip</a><button class="button secondary small" id="print-receipt" type="button" {% if payment.method == "CASH" %}hidden disabled{% endif %}>{% if payment.status == 'PAID' %}Download receipt · {% endif %}Print / save PDF</button></div>
   <article class="panel receipt-document">
     <header class="invoice-heading"><img src="{% static 'webapp/mark.svg' %}" width="48" height="48" alt="Nori"><span>Nori Mobility</span></header>
-    <div class="panel-heading"><div><div class="eyebrow">NORI · YOUR JOURNEY</div><h1>{% if payment.is_demo %}Payment invoice{% elif payment.status == 'PAID' %}Trip receipt{% else %}Trip summary{% endif %}</h1></div><span class="pill {% if payment.status == 'PAID' %}success{% else %}warning{% endif %}">{{ payment.get_status_display }}</span></div>
+    <div class="panel-heading"><div><div class="eyebrow">NORI · YOUR JOURNEY</div><h1>{% if payment.is_demo and payment.status == 'PAID' %}Payment receipt{% elif payment.status == 'PAID' %}Trip receipt{% else %}Trip summary{% endif %}</h1></div><span class="pill {% if payment.status == 'PAID' %}success{% else %}warning{% endif %}">{{ payment.get_status_display }}</span></div>
     {% if payment.method == 'CASH' and payment.commission_due_at and not driver_copy %}
     <p>Payment method · COD</p><div class="receipt-total"><span>Total cost{% if fare_summary.coupon_code %} after {{ fare_summary.coupon_code }} savings of {{ payment.currency }} {{ fare_summary.discount_applied }}{% endif %}</span><strong>{{ payment.currency }} {{ payment.amount }}</strong></div>
     {% else %}
     <p class="muted receipt-reference">Trip {{ ride.id }}<br>Payment {{ payment.id }}</p>
-    {% if payment.is_demo %}<p class="demo-notice"><strong>DEMO RECEIPT</strong> · No real money was collected. This payment uses simulated credits and does not count toward payable earnings.</p>{% endif %}
+    {% if payment.is_demo %}<p class="demo-notice"><strong>{% if payment.status == 'PAID' %}DEMO RECEIPT{% else %}DEMO PAYMENT RECORD{% endif %}</strong> · No real money was collected. This payment uses simulated credits and does not count toward payable earnings.</p>{% endif %}
     <div class="route-summary"><small>PICKUP</small>{{ ride.quote.pickup_label }}<small>DESTINATION</small>{{ ride.quote.destination_label }}</div>
     <dl class="receipt-details">
       <div><dt>Customer</dt><dd>{% firstof ride.rider.get_full_name ride.rider.username %}</dd></div>

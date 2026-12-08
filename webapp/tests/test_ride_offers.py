@@ -61,8 +61,13 @@ class RideOfferTests(TestCase):
         response = self.client.post("/app/", {"confirm_offer": offer.pk, "method": "WALLET", "reviewed_fare": "249.00"})
         self.assertContains(response, "Review the updated offer")
         self.assertFalse(Ride.objects.exists())
+        fields = {"confirm_offer": offer.pk, "method": "SSL_DEMO", "channel": "BKASH"}
+        for outcome in ("CANCELLED", "FAILED", ""):
+            response = self.client.post("/app/", {**fields, "demo_outcome": outcome}, HTTP_ACCEPT="application/json")
+            self.assertEqual(response.status_code, 400)
+            self.assertFalse(Ride.objects.exists())
         for _ in range(2):
-            response = self.client.post("/app/", {"confirm_offer": offer.pk, "method": "SSL_DEMO", "channel": "BKASH"})
+            response = self.client.post("/app/", {**fields, "demo_outcome": "SUCCESS"})
             self.assertEqual(response.status_code, 302)
         ride = Ride.objects.get(driver=self.driver, rider=self.rider)
         self.assertEqual(ride.status, "ACCEPTED")

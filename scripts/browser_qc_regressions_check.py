@@ -207,11 +207,27 @@ def run_scenarios(browser, base, sessions, rider, driver):
         late_response(route, changed)
     expect(booking.locator('#pickup-label')).to_have_value(fresh_quote['pickup_label'])
     booking.unroute(lookup_url)
+    booking.locator('#payment-method').select_option('WALLET')
+    expect(booking.locator('#payment-hint')).to_contain_text('Demo balance')
+    expect(booking.locator('#request-ride')).to_have_text('Confirm Nori Wallet payment')
+    booking.locator('#payment-method').select_option('SSL_DEMO')
+    booking.locator('#request-ride').click()
+    expect(booking.locator('#demo-checkout')).to_be_visible()
+    booking.locator('#close-demo-checkout').click()
+    booking.locator('#quote-invoice').click()
+    expect(booking.get_by_role('heading', name='Unpaid fare invoice')).to_be_visible()
+    expect(booking.locator('#demo-checkout')).to_be_hidden()
+    booking.locator('.invoice-checkout button[type=submit]').click()
+    expect(booking.locator('#demo-checkout')).to_be_visible()
+    booking.locator('#demo-checkout input[value=NAGAD]').check()
+    assert not writes
     with booking.expect_response('**/api/rides/') as response:
-        booking.locator('#request-ride').click()
+        booking.locator('#demo-checkout [data-outcome=SUCCESS]').click()
     assert response.value.status == 201
     ride = response.value.json()
     assert len(writes) == 1 and writes[0]['quote_id'] == fresh_quote['id']
+    assert writes[0]['demo_channel'] == 'NAGAD'
+    expect(booking.get_by_role('link', name='View receipt')).to_be_visible()
     assert ride['quote']['pickup_latitude'] == changed['pickup_latitude']
     def stored_route():
         from django.db import close_old_connections
