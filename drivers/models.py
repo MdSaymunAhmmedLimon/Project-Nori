@@ -11,7 +11,18 @@ from django.db.models.functions import Lower
 from .validators import validate_license_expiry, validate_vehicle_year
 
 
+class DriverProfileQuerySet(models.QuerySet):
+    def blocked_from_rides(self):
+        from django.utils import timezone
+        from payments.models import Payment
+
+        now = timezone.now()
+        overdue = Payment.objects.filter(commission_due_at__lte=now, commission_paid_at__isnull=True)
+        return self.filter(models.Q(restricted_until__gt=now) | models.Q(user_id__in=overdue.values("ride__driver_id")))
+
+
 class DriverProfile(models.Model):
+    objects = DriverProfileQuerySet.as_manager()
 
     class Verification(models.TextChoices):
         PENDING = "PENDING", "Awaiting review"
@@ -27,6 +38,7 @@ class DriverProfile(models.Model):
     license_number = models.CharField(max_length=64, unique=True)
     license_expiry_date = models.DateField(validators=[validate_license_expiry])
     verification_status = models.CharField(max_length=8, choices=Verification.choices, default=Verification.PENDING)
+    restricted_until = models.DateTimeField(null=True, blank=True)
     review_note = models.CharField(max_length=300, blank=True)
     is_online = models.BooleanField(default=False, db_index=True)
     latitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)

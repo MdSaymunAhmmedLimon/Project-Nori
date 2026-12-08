@@ -4,6 +4,12 @@
   const ui = window.NoriUI;
   const toggle = document.getElementById('nav-toggle');
   const nav = document.getElementById('site-nav');
+  const theme = document.getElementById('theme-mode');
+  theme.value = document.documentElement.dataset.theme;
+  theme.addEventListener('change', () => {
+    document.documentElement.dataset.theme = theme.value;
+    try { localStorage.setItem('nori-theme', theme.value); } catch (_) {}
+  });
   const operationsNav = document.querySelector('.ops-nav');
   function positionOperationsNav() {
     const active = operationsNav?.querySelector('[aria-current="page"]');
@@ -38,11 +44,11 @@
     submitting.clear();
   });
   function closeNavigation() {
-    if (nav?.classList.contains('open')) ui.change(nav, () => nav.classList.remove('open'), 'visibility');
+    nav?.classList.remove('open');
     toggle?.setAttribute('aria-expanded', 'false');
   }
   toggle?.addEventListener('click', () => {
-    const open = ui.change(nav, () => nav.classList.toggle('open'), 'visibility');
+    const open = nav.classList.toggle('open');
     toggle.setAttribute('aria-expanded', String(open));
   });
   document.addEventListener('keydown', event => {
@@ -53,11 +59,11 @@
   document.addEventListener('click', event => {
     if (!nav?.contains(event.target) && !toggle?.contains(event.target)) closeNavigation();
   });
-  nav?.addEventListener('click', event => { if (event.target.closest('a')) closeNavigation(); });
+
   document.addEventListener('focusin', event => {
     if (!nav?.contains(event.target) && event.target !== toggle) closeNavigation();
   });
-  matchMedia('(min-width: 801px)').addEventListener('change', closeNavigation);
+  matchMedia('(min-width: 1101px)').addEventListener('change', closeNavigation);
   if (nav) {
     const active = [...nav.querySelectorAll('a')].find(link => {
       const path = new URL(link.href).pathname;

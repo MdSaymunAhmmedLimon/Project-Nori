@@ -1,0 +1,6 @@
+{% extends 'webapp/base.html' %}{% load static %}
+{% block content %}<section class="receipt-page wrap"><article class="panel receipt-document">
+<h1>{% if prepaid %}Payment invoice · {{ prepaid.get_status_display }}{% else %}Unpaid fare invoice{% endif %}</h1>{% if offer %}<p>{{ offer.origin }} → {{ offer.destination }}</p><p>{{ method }} · Departure {{ offer.departure }}</p>{% else %}<p>{{ quote.pickup_label }} → {{ quote.destination_label }}</p>
+<p>{{ method }} · Quote {{ quote.pk }}</p>{% if prepaid %}<p>Transaction {{ prepaid.pk }} · {{ prepaid.created_at }}</p>{% else %}<p>Valid until {{ quote.expires_at }}</p>{% endif %}{% endif %}<strong>Total {% firstof currency quote.currency %} {{ total }}</strong>
+</article><button class="button receipt-actions" id="print-receipt">Print / save PDF</button></section>{% endblock %}
+{% block scripts %}<script src="{% static 'webapp/receipt.js' %}" defer></script>{% endblock %}

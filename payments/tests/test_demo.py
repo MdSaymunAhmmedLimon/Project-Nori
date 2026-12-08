@@ -192,3 +192,46 @@ class DemoPaymentTests(APITestCase):
         self.client.force_authenticate(self.driver)
         self.assertEqual(self.client.get('/api/payments/earnings/').data['totals'], [])
         self.assertEqual(self.client.post(f'/api/payments/{ride.pk}/cash/', {}).status_code, 409)
+
+    def test_interrupted_wallet_trip_refunds_once_and_restricts_rider(self):
+        from drivers.models import DriverProfile
+        self.topup()
+        ride = Ride.objects.get(pk=self.book().data["id"])
+        Ride.objects.filter(pk=ride.pk).update(driver=self.driver, status="IN_PROGRESS", started_at=timezone.now())
+        for _ in range(2):
+            transition_ride(self.driver, ride.pk, "cancel", reason="Vehicle broke down")
+        ride.refresh_from_db()
+        self.assertEqual(ride.payment.refunded_amount, Decimal("94.13"))
+        self.assertEqual(self.balance(), Decimal("468.63"))
+        self.assertTrue(DriverProfile.objects.blocked_from_rides().filter(user=self.driver).exists())
+        self.driver.driver_profile.refresh_from_db()
+        self.assertAlmostEqual((self.driver.driver_profile.restricted_until - timezone.now()).total_seconds(), 21600, delta=3)
+
+    def test_completed_cod_creates_one_debt_and_overdue_blocks_rides(self):
+        from drivers.models import DriverProfile
+        ride = Ride.objects.get(pk=self.book(payment_method="CASH").data["id"])
+        Ride.objects.filter(pk=ride.pk).update(driver=self.driver, status="IN_PROGRESS")
+        for _ in range(2):
+            transition_ride(self.driver, ride.pk, "complete")
+        ride.refresh_from_db()
+        payment = ride.payment
+        self.assertEqual(payment.commission_due_at - ride.completed_at, timedelta(hours=12))
+        self.assertEqual(get_driver_balance(self.driver), -payment.platform_fee)
+        blocked = DriverProfile.objects.blocked_from_rides().filter(user=self.driver)
+        self.assertFalse(blocked.exists())
+        Payment.objects.filter(pk=payment.pk).update(commission_due_at=timezone.now()-timedelta(seconds=1))
+        self.assertTrue(DriverProfile.objects.blocked_from_rides().filter(user=self.driver).exists())
+        Payment.objects.filter(pk=payment.pk).update(commission_paid_at=timezone.now())
+        self.assertFalse(DriverProfile.objects.blocked_from_rides().filter(user=self.driver).exists())
+        self.assertEqual(get_driver_balance(self.driver), 0)
+
+    def test_customer_can_print_quote_then_paid_invoice_before_completion(self):
+        self.client.force_login(self.user)
+        invoice = f"/app/quotes/{self.quote.pk}/invoice/?method=WALLET"
+        self.assertContains(self.client.get(invoice), "Unpaid fare invoice")
+        self.topup()
+        ride = self.book().data
+        self.assertContains(self.client.get(invoice), "Payment invoice")
+        self.assertContains(self.client.get(f"/app/rides/{ride['id']}/receipt/"), "Payment invoice")
+        self.client.force_login(self.other)
+        self.assertEqual(self.client.get(invoice).status_code, 404)

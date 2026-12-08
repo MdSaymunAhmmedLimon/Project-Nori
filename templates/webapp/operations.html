@@ -50,6 +50,11 @@
     </article>
   </div>
 
+  <section class="panel"><h2>Nori Wallet and SSLCOMMERZ demo transactions</h2>
+    {% for row in online_totals %}<p>{{ row.count }} transactions · Gross {{ row.currency }} {{ row.gross }} · Refunded {{ row.currency }} {{ row.refunds }}</p>{% empty %}<p>No online payments yet.</p>{% endfor %}
+    {% for payment in online_payments %}<details><summary>{{ payment.created_at }} · {{ payment.get_method_display }} · {{ payment.currency }} {{ payment.amount }}</summary>
+    <p>Transaction {{ payment.pk }} · {{ payment.status }}</p>{% if payment.status == 'REFUNDED' %}<p>Refund {{ payment.refund }}</p>{% elif payment.quote.ride.payment %}{% with settlement=payment.quote.ride.payment %}<p>VAT {{ settlement.vat_share }} · Profit {{ settlement.profit_share }} · Rider share {{ settlement.driver_share }}</p>{% endwith %}{% else %}<p>Reservation prepaid · awaiting trip assignment</p>{% endif %}</details>{% endfor %}
+  </section>
   <!-- Section B: Revenue summary -->
   {% if perms.rides.view_lostitem or perms.rides.change_lostitem %}
   <div class="panel">

@@ -7,22 +7,16 @@
   <meta name="theme-color" content="#0c1421">
   <script>
     (() => {
+      let theme = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+      try { const stored = localStorage.getItem('nori-theme'); if (['light', 'dark'].includes(stored)) theme = stored; } catch (_) {}
+      document.documentElement.dataset.theme = theme;
       let chosen = 'cinematic';
-      try { const saved = localStorage.getItem('nori-motion'); if (['cinematic', 'flat', 'calm', 'off'].includes(saved)) chosen = saved; } catch (_) {}
+      try { const saved = localStorage.getItem('nori-motion'); if (['cinematic', 'flat'].includes(saved)) chosen = saved; } catch (_) {}
       document.documentElement.dataset.appearance = chosen === 'cinematic' ? '3d' : '2d';
       document.documentElement.dataset.motion = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'off' : chosen;
     })();
-    // Register before the first render, including restores from the Back cache.
-    for (const type of ['pageswap', 'pagereveal']) window.addEventListener(type, event => {
-      // Cancellation is expected when the device preference or page opt-in changes.
-      event.viewTransition?.ready.catch(() => {});
-      if (document.documentElement.dataset.motion === 'off' || matchMedia('(prefers-reduced-motion: reduce)').matches) event.viewTransition?.skipTransition();
-    });
   </script>
-  <style>
-    @view-transition { navigation: auto; }
-    @media (prefers-reduced-motion: reduce) { @view-transition { navigation: none; } }
-  </style>
+  <style>@view-transition { navigation: none; }</style>
   <meta name="description" content="Nori connects riders and drivers for everyday city journeys.">
   <meta property="og:title" content="{% block og_title %}Nori · A better way to go{% endblock %}">
   <meta property="og:description" content="{% block og_description %}Nori connects riders and drivers for everyday city journeys.{% endblock %}">
@@ -48,6 +42,7 @@
   <link rel="stylesheet" href="{% static 'webapp/effects.css' %}">
   <link rel="stylesheet" href="{% static 'webapp/sound.css' %}">
   <link rel="stylesheet" href="{% static 'webapp/journey.css' %}">
+  <link rel="stylesheet" href="{% static 'webapp/themes.css' %}">
 </head>
 <body class="{% block body_class %}{% endblock %}">
   <a class="skip-link" href="#main">Skip to content</a>
@@ -68,11 +63,11 @@
     </nav>
     {% if user.is_authenticated %}<a class="header-notifications" id="notification-bell" href="{% url 'webapp:notification-center' %}" aria-label="Notifications, {{ notification_unread }} unread">{% include 'webapp/icon.html' with name='notifications' %}<span data-unread-badge {% if not notification_unread %}hidden{% endif %}>{{ notification_unread }}</span></a>{% endif %}
     <button type="button" id="sound-toggle" class="sound-toggle" aria-label="Sound effects" aria-pressed="true" title="Mute sound effects" data-sound-ignore disabled>{% include 'webapp/icon.html' with name='sound' %}</button>
+    <select class="motion-mode" id="theme-mode" aria-label="Color theme"><option value="light">Light</option><option value="dark">Dark</option></select>
     <select id="motion-mode" class="motion-mode" aria-label="Appearance" title="Choose 3D or 2D icons and transitions" disabled>
       <option value="cinematic">3D</option>
       <option value="flat">2D</option>
-      <option value="calm">Calm</option>
-      <option value="off">Off</option>
+
     </select>
     <button class="nav-toggle" id="nav-toggle" aria-label="Toggle navigation" aria-expanded="false" aria-controls="site-nav">{% include 'webapp/icon.html' with name='menu' %}</button>
   </header>

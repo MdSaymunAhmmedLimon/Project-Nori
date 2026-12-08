@@ -21,12 +21,30 @@ class Payment(models.Model):
     currency = models.CharField(max_length=3)
     method = models.CharField(max_length=10, choices=PAYMENT_METHODS)
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
+    refunded_amount = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    commission_due_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    commission_paid_at = models.DateTimeField(null=True, blank=True)
+    remittance_reference = models.CharField(max_length=100, blank=True)
     checkout_session = models.CharField(max_length=255, blank=True)
     checkout_url = models.URLField(max_length=2048, blank=True)
     checkout_expires_at = models.DateTimeField(null=True, blank=True)
     checkout_attempt = models.PositiveIntegerField(default=0)
     paid_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+
+    @property
+    def vat_share(self):
+        from decimal import Decimal
+        from rides.geo import money
+        return money(self.amount * Decimal("0.15"))
+
+    @property
+    def profit_share(self):
+        return self.platform_fee - self.vat_share
+
+    @property
+    def driver_share(self):
+        return self.amount - self.platform_fee
 
     @property
     def is_demo(self):

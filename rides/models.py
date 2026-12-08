@@ -362,6 +362,9 @@ class RideMessage(models.Model):
 
 
 class DriverRideOffer(models.Model):
+    fare = models.DecimalField(max_digits=10, decimal_places=2, null=True, validators=[MinValueValidator(Decimal("0.01"))])
+    coordinates = models.JSONField(null=True)
+    booking = models.OneToOneField(Ride, null=True, blank=True, on_delete=models.PROTECT)
     driver = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     origin = models.CharField(max_length=200)
     destination = models.CharField(max_length=200)

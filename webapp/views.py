@@ -4,9 +4,10 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import LoginView
 from django.core.cache import cache
 from django.core.exceptions import PermissionDenied
-from django.db.models import Q, Sum
+from django.db.models import Count, Q, Sum
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_http_methods
@@ -14,7 +15,7 @@ from rest_framework.exceptions import ValidationError
 
 from accounts.models import User
 from drivers.models import DriverProfile
-from payments.models import Payment
+from payments.models import DEMO_METHODS, Payment
 from rides.models import ACTIVE_STATUSES, Ride
 
 from .forms import RegistrationForm
@@ -91,15 +92,28 @@ def dashboard(request):
     }
     can_post = request.user.role == "DRIVER" and eligible_drivers().filter(user=request.user).exists()
     form = RideOfferForm(request.POST if request.method == "POST" else None)
-    if request.method == "POST":
+    offer_error = ""
+    if request.method == "POST" and "confirm_offer" in request.POST:
+        from rest_framework.exceptions import APIException
+        from .ride_offers import confirm_offer
+        try:
+            ride = confirm_offer(request.user, request.POST.get("confirm_offer"), request.POST.get("method"), request.POST.get("channel"))
+        except APIException as exc:
+            offer_error = str(exc.detail)
+        else:
+            return redirect(reverse("webapp:dashboard") + f"?ride={ride.pk}")
+    elif request.method == "POST":
         if not can_post:
             raise PermissionDenied
         if form.is_valid():
+            form.instance.coordinates = {key: str(form.cleaned_data[key]) for key in ('origin_lat', 'origin_lon', 'destination_lat', 'destination_lon')}
             form.instance.driver = request.user
             form.save()
             return redirect(reverse("webapp:dashboard") + "?workspace=personal#ride-offers")
     return render(request, "webapp/dashboard.html", {
-        "app_config": config, "offers": dashboard_offers(request), "can_post_offer": can_post,
+        "app_config": config, "offer_error": offer_error,
+        "commission_dues": Payment.objects.filter(ride__driver=request.user, commission_due_at__isnull=False, commission_paid_at__isnull=True),
+        "restricted_until": DriverProfile.objects.filter(user=request.user, restricted_until__gt=timezone.now()).values_list("restricted_until", flat=True).first(), "offers": dashboard_offers(request), "can_post_offer": can_post,
         "offer_form": form, "offer_places": request.user.saved_places.all(),
     })
 
@@ -112,7 +126,7 @@ def receipt(request, ride_id):
     payment = get_object_or_404(
         Payment.objects.select_related("ride__quote", "ride__rider", "ride__driver").filter(
             Q(ride__rider=request.user) | Q(ride__driver=request.user),
-            ride__status=Ride.Status.COMPLETED,
+            Q(ride__status=Ride.Status.COMPLETED) | Q(method__in=DEMO_METHODS),
         ),
         ride_id=ride_id,
     )
@@ -140,7 +154,7 @@ def operations(request):
         raise PermissionDenied
     from rides.models import LostItem, SOSAlert, SurgePricingRule, Ride, ACTIVE_STATUSES
     from drivers.models import DriverProfile
-    from payments.models import Payment
+    from payments.models import DemoPrepayment, Payment
     from accounts.models import User
     from django.db.models import Count, Q, Sum
     from django.db.models.functions import TruncDate
@@ -229,6 +243,12 @@ def operations(request):
     online_drivers = driver_counts["online"]
     approved_drivers = driver_counts["approved"]
 
+    from django.db.models.functions import Coalesce
+    from django.db.models import Case, When, F
+    online = DemoPrepayment.objects.annotate(refund=Case(
+        When(status="REFUNDED", then=Coalesce("quote__ride__payment__refunded_amount", "amount")),
+        default=F("amount") * 0,
+    ))
     context = {
         "open_lost_items": LostItem.objects.exclude(status__in=["RETURNED", "NOT_FOUND"]).count(),
         "users_count": users_count,
@@ -237,6 +257,8 @@ def operations(request):
         "pending_count": pending_count,
         "recent_rides": recent_rides,
         "revenue": revenue,
+        "online_payments": online.select_related("quote__ride__payment").order_by("-created_at")[:25],
+        "online_totals": online.values("currency").annotate(count=Count("id"), gross=Sum("amount"), refunds=Sum("refund")),
         "sos_alerts": sos_alerts,
         "unresolved_sos": unresolved_sos,
         "pending_drivers": pending_drivers,
@@ -259,3 +281,64 @@ def operations(request):
     }
     return render(request, "webapp/operations.html", context)
 
+
+
+@login_required
+@require_http_methods(["POST"])
+def report_remittance(request, pk):
+    payment = get_object_or_404(Payment, pk=pk, ride__driver=request.user, commission_due_at__isnull=False, commission_paid_at__isnull=True)
+    if request.POST.get("checkout"):
+        from payments.services import create_checkout
+        from rest_framework.exceptions import APIException
+        try:
+            url = create_checkout(request.user, payment.ride_id, commission=True)
+        except APIException as exc:
+            from django.contrib import messages
+            messages.error(request, str(exc.detail))
+        else:
+            if url:
+                return redirect(url)
+        return redirect("webapp:dashboard")
+    reference = request.POST.get("reference", "").strip()
+    if reference and len(reference) <= 100:
+        Payment.objects.filter(pk=payment.pk, commission_paid_at__isnull=True).update(remittance_reference=reference)
+    return redirect("webapp:dashboard")
+
+
+@login_required
+@never_cache
+@require_http_methods(["GET", "HEAD"])
+def quote_invoice(request, pk):
+    from rides.models import RideQuote
+    from rides.services import validate_promo
+    quote = get_object_or_404(RideQuote, pk=pk, rider=request.user)
+    method = request.GET.get("method")
+    if method not in DEMO_METHODS:
+        from django.http import Http404
+        raise Http404
+    prepaid = getattr(quote, "demo_prepayment", None)
+    if prepaid:
+        method = prepaid.method
+    total = prepaid.amount if prepaid else quote.fare
+    if not prepaid and request.GET.get("coupon"):
+        try:
+            _, total, _ = validate_promo(request.user, request.GET["coupon"], total, currency=quote.currency)
+        except ValidationError as exc:
+            from django.http import HttpResponseBadRequest
+            return HttpResponseBadRequest("Coupon unavailable. Refresh the quote.")
+    return render(request, "webapp/quote_invoice.html", {"quote": quote, "prepaid": prepaid, "total": total, "method": dict(Ride.PaymentMethod.choices)[method]})
+
+
+@login_required
+@never_cache
+@require_http_methods(["GET", "HEAD"])
+def offer_invoice(request, pk):
+    from rides.models import DriverRideOffer
+    from django.http import Http404
+    method = request.GET.get("method")
+    if request.user.role != "RIDER" or method not in DEMO_METHODS:
+        raise Http404
+    offer = get_object_or_404(DriverRideOffer, pk=pk, booking__isnull=True, fare__isnull=False,
+        departure__gt=timezone.now(), driver_id__in=eligible_drivers().values("user_id"))
+    return render(request, "webapp/quote_invoice.html", {"offer": offer, "total": offer.fare,
+        "currency": settings.RIDE_CURRENCY, "method": dict(Ride.PaymentMethod.choices)[method]})

@@ -1,0 +1,87 @@
+/* Shared navigation and legible native controls at each viewport size. */
+.site-header { position: relative; z-index: 1200; isolation: isolate; }
+.site-header select.motion-mode { width: auto; min-width: 4.4em; margin: 0; }
+select option, select optgroup { color: var(--ink); background: var(--surface); }
+.site-header nav.open { pointer-events: auto; }
+.workspace-stage, .workspace-main, .tab-panel, .panel, .form-grid > * { min-width: 0; }
+.panel, .workspace-main { overflow-wrap: anywhere; }
+.location-input:has(.places-dropdown:not([hidden])) { position: relative; z-index: 20; }
+[data-theme] [hidden] { display: none !important; }
+@media (max-width: 1100px) {
+  .site-header, .dashboard-page .site-header { gap: 8px; padding-inline: 12px; }
+  .site-header .header-brand { margin-right: auto; min-width: 0; }
+  .site-header .nav-toggle { display: grid; place-items: center; }
+  .site-header #site-nav { position: absolute; inset: 100% 0 auto; display: none; margin: 0;
+    padding: 12px; max-height: 70dvh; overflow-y: auto; background: var(--surface);
+    border-bottom: 1px solid var(--line); box-shadow: var(--shadow); }
+  .site-header #site-nav.open { display: flex; align-items: stretch; flex-direction: column; gap: 2px; }
+  #site-nav a, #site-nav .text-button { display: flex; align-items: center; min-height: 44px; padding: 8px 14px; }
+}
+@media (max-width: 540px) {
+  .site-header, .dashboard-page .site-header { gap: 4px; padding-inline: 6px; }
+  .site-header select.motion-mode { font-size: 12px; padding-inline: 3px; }
+  .site-header .header-brand { flex-shrink: 1; }
+  .site-header .header-caption, .site-header .header-divider { display: none; }
+  .form-grid, .payout-layout, .service-grid { grid-template-columns: minmax(0, 1fr); }
+  .button-row, .receipt-actions, .panel-heading { flex-wrap: wrap; }
+  dialog { max-width: calc(100vw - 20px); max-height: 90dvh; overflow: auto; }
+  .panel input, .panel select, .panel textarea { max-width: 100%; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tab-panel:not([hidden]) { animation: tab-appear 120ms ease-out; }
+  @keyframes tab-appear { from { opacity: .8; } to { opacity: 1; } }
+}
+:root[data-theme="light"] {
+  color-scheme: light; --paper: #f4f7f6; --ink: #162f2d; --ink-dark: #0b2621;
+  --muted: #465e59; --surface: #fff; --surface-soft: #edf4f1; --surface-raised: #fff;
+  --line: #aabad0; --line-soft: #ccd8d3; --accent: #12634e; --error: #98322c;
+  --success: #116044; --bg-subtle: #f1f5f3;
+}
+[data-theme="light"] :is(body, main, .workspace-main, .workspace-shell) { background: var(--paper); color: var(--ink); }
+[data-theme="light"] :is(header.site-header, .sidebar, .panel, .auth-card, .home-booking-card,
+  .service-card, .vehicle-option > span, .home-map-card, .home-map-label, .command-dialog,
+  .trip-panel, .gateway-dialog, .places-dropdown, .fare-box, .ops-filters, .metric, .stat-card,
+  .hero, .journey-steps li, .driver-banner, .home-confidence, .community-section, .help-card,
+  .destination-prompt, .location-input, .receipt, .receipt-document, .booking-sheet,
+  .ops-nav, .support-nav, .offer-card, .wallet-card, .thread-entry, .trip-person,
+  .booking-saved-places, .booking-preferences, .trip-preferences, .scheduled-box,
+  dialog, select, option, textarea, input, .motion-mode, .sound-toggle, .header-notifications) {
+  background: var(--surface); color: var(--ink); border-color: var(--line);
+}
+[data-theme="light"] :is(h1, h2, h3, h4, p, label, summary, dt, dd, th, td, .brand,
+  .hero h1, .hero h1 em, .service-tag, .fare-amount, .place-name, .place-address,
+  .form-hint, .eyebrow, .home-booking-title, .plain-link, .muted, .text-button) {
+  color: var(--ink);
+}
+[data-theme="light"] :is(.button, .place-item, .icon-button, .nav-item, .pill, .service-tag,
+  .booking-step, .command-option, .quick-actions-trigger, .quick-place-pill, .journey-shortcuts button,
+  .booking-stops, .demo-notice, .form-error, .errorlist, .receipt-total, .fare-validity,
+  .readiness-list, .safety-hub, .chat-message, .support-metrics a) {
+  background: var(--surface-soft); color: var(--ink); border-color: var(--line);
+}
+[data-theme="light"] .button:not(.secondary):not(.danger),
+[data-theme="light"] .button:not(.secondary):not(.danger):hover {
+  color: white; background: var(--accent);
+}
+[data-theme="light"] :is(.nav-item.active, .place-item:hover, .vehicle-option input:checked + span) {
+  color: #0b462e; background: #daefe4; border-color: #248066;
+}
+[data-theme="light"] :is(input, textarea)::placeholder { color: #556962; }
+[data-theme="light"] :focus-visible { outline-color: var(--accent); }
+[data-theme="light"] :is(.auth-page .auth-intro, .developer-footer, .trip-row, .notification-item,
+  .coupon-card:nth-child(n), .hero-kicker, .coupon-saving, .empty-state, .journey-empty, .promo-box,
+  .booking-disclosure, .thread-private, .team-welcome, .support-hero, .safety-callout, .top-riders,
+  .wallet-entry, .price-lock-card, .carbon-stat, .readiness-list, .weekly-card, .journey-progress,
+  .support-metrics a, .gateway-options label > span, .wallet-card, .report-table th,
+  .ops-dashboard th, .report-table tr:hover, .ride-controls, .booking-sheet-handle, #booking-type-select,
+  #quote-form .location-input, .map-caption, .map-footnote, .device-controls, .map-overview) {
+  color: var(--ink); background: var(--surface-soft); border-color: var(--line);
+}
+[data-theme="light"] :is(.wallet-card, .coupon-card, .home-booking-card, .home-map-label,
+  .home-map-card, .auth-intro, .developer-footer, .trip-row, .booking-sheet-handle,
+  .journey-empty, .weekly-card, .journey-progress, .team-welcome, .service-card,
+  .trip-person, .readiness-list, .booking-disclosure, .vehicle-option, .carbon-stat)
+  :is(p, h1, h2, h3, em, strong, small, summary, .eyebrow, .place-address) { color: var(--ink); }
+[data-theme="light"] .leaflet-tile-pane { filter: none; }
+[data-theme="light"] :is(.brand-mark, .header-notifications > span) { background: #17634f; color: #fff; }
+@media print { .site-header, .receipt-actions { display: none !important; } }

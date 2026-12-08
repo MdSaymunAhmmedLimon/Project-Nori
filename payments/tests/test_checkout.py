@@ -111,3 +111,19 @@ class CheckoutTests(APITestCase):
         self.client.force_authenticate(self.driver)
         self.assertEqual(self.client.post(f"/api/payments/{self.ride.pk}/checkout/", {}).status_code, 404)
         self.assertEqual(self.client.post(f"/api/payments/{self.ride.pk}/cash/", {}).status_code, 409)
+
+    @patch("payments.services.stripe.checkout.Session.create")
+    def test_commission_checkout_settles_only_the_driver_debt(self, create):
+        from payments.services import create_checkout
+        self.payment.method = "CASH"
+        self.payment.commission_due_at = timezone.now()
+        self.payment.save()
+        create.return_value = SimpleNamespace(id="cs_test_example", url="https://checkout.stripe.com/test/example", expires_at=int(time.time()) + 3600)
+        self.assertEqual(create_checkout(self.driver, self.ride.pk, commission=True), create.return_value.url)
+        self.assertEqual(create.call_args.kwargs["line_items"][0]["price_data"]["unit_amount"], 1500)
+        self.assertEqual(self.webhook(self.event()).status_code, 400)
+        for _ in range(2):
+            self.assertEqual(self.webhook(self.event(amount_total=1500)).status_code, 200)
+        self.payment.refresh_from_db()
+        self.assertIsNotNone(self.payment.commission_paid_at)
+        self.assertEqual(self.payment.status, "PENDING")

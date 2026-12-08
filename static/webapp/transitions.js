@@ -103,7 +103,7 @@
     return layer;
   }
   function begin(node, kind) {
-    if (!(node instanceof HTMLElement) || !node.isConnected || node.matches(excluded) || node.closest('[data-motion-quiet]') || mode() === 'off' || document.hidden) return null;
+    if (!(node instanceof HTMLElement) || !node.isConnected || node.matches(excluded) || node.closest('[data-motion-quiet], #workspace-stage') || mode() === 'off' || document.hidden) return null;
     // Short inline counters/labels need an atomic box for CSS transforms. Long
     // prose retains its normal wrapping and uses the outgoing visual's 3D exit.
     if (kind === 'text' && !node.children.length && node.textContent.length < 80 && getComputedStyle(node).display === 'inline') node.dataset.motionInline = '';

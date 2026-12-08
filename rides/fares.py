@@ -21,6 +21,8 @@ def fare_summary(booking):
     discount = min(quote.fare, usage.discount_applied) if usage else Decimal("0.00")
     total = money(quote.fare - discount)
     fee = money(quote.platform_fee * total / quote.fare) if quote.fare else Decimal("0.00")
+    if quote.platform_fee == money(quote.fare * Decimal("0.20")):
+        fee = money(total * Decimal("0.20"))
     return {"original_fare": str(quote.fare), "discount_applied": str(discount), "total_fare": str(total),
             "platform_fee": str(fee), "currency": quote.currency,
             "coupon_code": (usage.code_snapshot or usage.promo.code) if usage else ""}

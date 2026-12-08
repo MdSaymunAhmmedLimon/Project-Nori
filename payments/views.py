@@ -108,5 +108,8 @@ class Earnings(APIView):
         ).order_by("-date", "currency"))
         for row in totals:
             row["average_net"] = f"{row['net'] / row['trips']:.2f}"
-        return Response({"totals": totals, "today": daily, "daily": breakdown,
+        demo = Payment.objects.filter(ride__driver=request.user, ride__status="COMPLETED", status="PAID", method__in=["SSL_DEMO", "WALLET"])
+        demo = apply_date_range(demo, filters.validated_data, "ride__completed_at")
+        demo_totals = demo.values("currency").annotate(trips=Count("id"), net=Sum(net))
+        return Response({"demo_totals": list(demo_totals), "totals": totals, "today": daily, "daily": breakdown,
                          "trend_from": trend_start, "trend_to": trend_end})

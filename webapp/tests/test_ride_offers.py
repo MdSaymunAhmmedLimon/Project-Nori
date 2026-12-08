@@ -16,7 +16,8 @@ class RideOfferTests(TestCase):
             user=self.driver, license_number="L123", verification_status="APPROVED",
             license_expiry_date=timezone.localdate() + timedelta(days=20),
         )
-        self.data = {"origin": "Banani", "destination": "Airport",
+        self.data = {"fare": "250.00", "origin_lat": "23.793700", "origin_lon": "90.404300",
+                     "destination_lat": "23.843300", "destination_lon": "90.397800", "origin": "Banani", "destination": "Airport",
                      "departure": (timezone.now() + timedelta(days=1)).strftime("%Y-%m-%dT%H:%M")}
 
     def test_driver_posts_and_rider_sees_saved_matches_first(self):
@@ -44,3 +45,25 @@ class RideOfferTests(TestCase):
         self.profile.save()
         self.assertEqual(self.client.post("/app/", self.data).status_code, 403)
         self.assertFalse(DriverRideOffer.objects.exists())
+
+    def test_confirm_offer_once_at_posted_fare(self):
+        from rides.tests.routing_fixtures import mock_routing
+        from rides.models import Ride
+        mock_routing(self)
+        self.client.force_login(self.driver)
+        self.assertFalse(self.client.post("/app/", {**self.data, "fare": ""}).context["offer_form"].is_valid())
+        self.client.post("/app/", self.data)
+        offer = DriverRideOffer.objects.get()
+        self.client.force_login(self.rider)
+        invoice_url = f"/app/offers/{offer.pk}/invoice/"
+        self.assertContains(self.client.get(invoice_url, {"method": "WALLET"}), "Unpaid fare invoice")
+        self.assertEqual(self.client.get(invoice_url, {"method": "CASH"}).status_code, 404)
+        for _ in range(2):
+            response = self.client.post("/app/", {"confirm_offer": offer.pk, "method": "SSL_DEMO", "channel": "BKASH"})
+            self.assertEqual(response.status_code, 302)
+        ride = Ride.objects.get(driver=self.driver, rider=self.rider)
+        self.assertEqual(ride.status, "ACCEPTED")
+        self.assertEqual(ride.payment.platform_fee, 50)
+        self.assertEqual(ride.payment.driver_share, 200)
+        self.assertEqual(ride.payment.vat_share, 37.5)
+        self.assertEqual(len(self.client.get("/app/").context["offers"]), 0)

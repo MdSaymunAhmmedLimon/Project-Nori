@@ -90,7 +90,7 @@
   let scheduledPage = 1;
   let favouritePage = 1, lostItemPage = 1, favouriteRequest = 0, lostItemRequest = 0;
   let initialRideId = new URLSearchParams(location.search).get('ride');
-  const paymentNames = {CASH:'Cash', CARD:'Card', WALLET:'Nori Wallet · demo', SSL_DEMO:'SSLCOMMERZ · demo'};
+  const paymentNames = {CASH:'COD', CARD:'Card', WALLET:'Nori Wallet · demo', SSL_DEMO:'SSLCOMMERZ · demo'};
   const isDemoMethod = method => ['WALLET', 'SSL_DEMO'].includes(method);
   let walletPage = 1, walletRequest = 0, checkoutTask = null, checkoutResolve = null, checkoutBusy = false;
 
@@ -461,7 +461,6 @@
     navigationVersion++;
     const tabs = [...document.querySelectorAll('.workspace-nav [data-tab]')].map(node => node.dataset.tab);
     if (!tabs.includes(tab)) tab = 'ride';
-    const direction = tabs.indexOf(tab) < tabs.indexOf(state.tab) ? 'backward' : 'forward';
     const changed = state.tab !== tab;
     state.tab = tab;
     updateActiveTripShortcut();
@@ -473,8 +472,7 @@
       history.pushState({tab}, '', url);
     }
     const showPanel = () => document.querySelectorAll('.tab-panel').forEach(node => { node.hidden = node.id !== `tab-${tab}`; });
-    if (changed) ui.change($('#workspace-stage'), showPanel, direction);
-    else showPanel();
+    showPanel();
     document.querySelectorAll('[data-tab]').forEach(node => {
       const selected = node.dataset.tab === tab;
       node.classList.toggle('active', selected);
@@ -482,7 +480,7 @@
       if (selected) node.setAttribute('aria-current', 'page');
       else node.removeAttribute('aria-current');
     });
-    if (changed) motion($(`#tab-${tab}`), {history:'history', wallet:'wallet', stats:'complete'}[tab] || 'navigate');
+
     if (tab === 'ride') setTimeout(() => {
       map?.invalidateSize();
       if (mapNeedsFit && routeLine) map.fitBounds(routeLine.getBounds(), {padding:[55, 80], maxZoom:15, animate:false});
@@ -985,9 +983,12 @@
     const actions = {ACCEPTED:['arriving','Head to pickup'], DRIVER_ARRIVING:['arrived','Mark as arrived'], DRIVER_ARRIVED:['start','Start trip'], IN_PROGRESS:['complete','Complete trip']};
     let actionButton = '';
     if (config.user.role === 'DRIVER' && actions[ride.status]) { const [action, label] = actions[ride.status]; actionButton = `<button class="button full" data-ride-action="${action}">${label} →</button>`; }
-    const canCancel = !['IN_PROGRESS','COMPLETED','CANCELLED'].includes(ride.status);
-    let payment = '';
-    if (ride.payment) payment = `<div class="receipt"><p><strong>${amount(ride.payment.amount, ride.payment.currency)}</strong> · ${esc(paymentNames[ride.payment.method] || ride.payment.method)}</p><small>${ride.payment.status === 'REFUNDED' ? 'Demo payment refunded in full' : ride.payment.status === 'PAID' ? (ride.payment.is_demo ? 'Prepaid with demo credits · ' : 'Paid · ') + esc(date(ride.payment.paid_at)) : 'Payment pending'}</small>${ride.payment.is_demo ? '<p class="demo-notice">Demo only · no real money charged. This trip does not add to payable rider earnings.</p>' : ''}${ride.payment.status !== 'PAID' && config.user.role === 'DRIVER' && ride.payment.method === 'CASH' ? '<button class="button secondary full" data-payment="cash">Confirm cash received</button>' : ''}${ride.payment.status !== 'PAID' && config.user.role === 'RIDER' && ride.payment.method === 'CARD' ? '<button class="button full" data-payment="checkout">Pay securely by card ↗</button>' : ''}${completed ? `<a class="plain-link receipt-link" href="/app/rides/${esc(ride.id)}/receipt/">${ride.payment.is_demo ? 'View demo receipt' : ride.payment.status === 'PAID' ? 'View receipt' : 'View trip summary'} ↗</a>` : ''}</div>`;
+    const canCancel = !['COMPLETED','CANCELLED'].includes(ride.status) && (ride.status !== 'IN_PROGRESS' || (config.user.role === 'DRIVER' && isDemoMethod(ride.payment_method)));
+    let payment = ride.payment_method === 'CASH' ? `<div class="receipt">Total cost ${amount(totalFare(ride), ride.quote.currency)} · COD</div>` : '';
+    if (ride.payment) payment = `<div class="receipt"><p><strong>${amount(ride.payment.amount, ride.payment.currency)}</strong> · ${esc(paymentNames[ride.payment.method] || ride.payment.method)}</p><small>${ride.payment.status === 'REFUNDED' ? `Refunded ${amount(ride.payment.refunded_amount, ride.payment.currency)}` : ride.payment.status === 'PAID' ? (ride.payment.is_demo ? 'Prepaid with demo credits · ' : 'Paid · ') + esc(date(ride.payment.paid_at)) : 'Payment pending'}</small>${ride.payment.is_demo ? '<p class="demo-notice">Demo only · no real money charged. This trip does not add to payable rider earnings.</p>' : ''}${ride.payment.status !== 'PAID' && config.user.role === 'DRIVER' && ride.payment.method === 'CASH' ? '<button class="button secondary full" data-payment="cash">Confirm cash received</button>' : ''}${ride.payment.status !== 'PAID' && config.user.role === 'RIDER' && ride.payment.method === 'CARD' ? '<button class="button full" data-payment="checkout">Pay securely by card ↗</button>' : ''}${(completed && ride.payment.method !== 'CASH') || ride.payment.is_demo ? `<a class="plain-link receipt-link" href="/app/rides/${esc(ride.id)}/receipt/">${ride.payment.is_demo ? 'View payment invoice' : ride.payment.status === 'PAID' ? 'View receipt' : 'View trip summary'} ↗</a>` : ''}</div>`;
+    if (completed && config.user.role === 'DRIVER' && ride.payment_method === 'CASH') {
+      payment += '<p><a class="plain-link" href="/app/?workspace=personal#ride-offers">Review COD commission balance</a></p>';
+    }
     const rated = ride.ratings.some(rating => rating.author === config.user.id);
     const rating = completed && !rated ? `<form id="rating-form" class="rating-form"><h3>How was your journey?</h3><fieldset class="star-rating"><legend>Choose a rating</legend>${[1,2,3,4,5].map(score => `<label><input type="radio" name="score" value="${score}" aria-label="${score} star${score === 1 ? '' : 's'}" required><span aria-hidden="true">★</span></label>`).join('')}</fieldset><fieldset class="rating-tags"><legend>What stood out? (optional)</legend>${['Friendly','On time','Safe journey','Great communication'].map(tag => `<label><input type="checkbox" name="feedback_tags" value="${tag}"><span>${tag}</span></label>`).join('')}</fieldset><label>Your feedback<textarea name="comment" maxlength="500" placeholder="Anything you would like to share? (optional)"></textarea></label><button class="button secondary full" type="submit">Send rating</button></form>` : (rated ? `<p class="rating-thanks">★ You rated this trip ${esc(ride.ratings.find(item => item.author === config.user.id).score)}/5. Thanks for sharing your rating.</p>` : '');
 
@@ -1111,10 +1112,13 @@
     loadTripMessages();
     $('#close-trip')?.addEventListener('click', () => { state.selected = state.active; history.replaceState({}, '', '/app/'); renderTrip(state.active); });
   }
+  let offerListVersion = 0;
   async function loadOffers() {
+    const version = ++offerListVersion;
     if (config.user.role !== 'DRIVER') return;
     if (!state.online || state.active) { ui.html($('#offers-list'), `<div class="empty-state">${state.active ? 'Your current trip is in progress.' : 'Go online to find your next trip.'}</div>`); return; }
     const offers = (await api('rides/offers/')).results;
+    if (version !== offerListVersion) return;
     ui.html($('#offers-list'), offers.length ? offers.map(offer => `<div class="offer-card"><div class="panel-heading"><strong>${amount(totalFare(offer), offer.quote.currency)}</strong><small>${esc(offer.distance_km)} km to pickup</small></div><div class="route-summary">${esc(offer.quote.pickup_label)}<small>↓</small>${esc(offer.quote.destination_label)}</div><small>${esc(offer.quote.passenger_count)} passenger(s)</small> <small class="muted">Offer expires ${esc(date(offer.expires_at))}</small><div class="button-row"><button class="button" data-offer="${offer.id}" data-action="accept">Accept ride</button><button class="button secondary" data-offer="${offer.id}" data-action="reject">Pass</button></div></div>`).join('') : '<div class="empty-state"><span class="empty-icon">↝</span>No nearby requests right now.<br>Keep your location sharing on.</div>');
     $('#offers-list').querySelectorAll('[data-offer]').forEach(button => button.addEventListener('click', () => busy(button, async () => {
       const result = await api(`rides/offers/${button.dataset.offer}/${button.dataset.action}/`, {method:'POST', data:{}});
@@ -1147,6 +1151,7 @@
             ${preferencesSummary(s.ride_preferences)}
             ${upcoming ? '' : '<p class="form-hint">Pickup is due. Waiting for dispatch; reservations expire after 15 minutes.</p>'}
             <div class="scheduled-actions">
+              ${isDemoMethod(s.payment_method) ? `<a class="plain-link" href="/app/quotes/${s.quote.id}/invoice/?method=${s.payment_method}">Payment invoice</a>` : ''}
               ${upcoming ? `<button type="button" class="button secondary small" data-edit-schedule="${s.id}">Change pickup time</button>
               <button type="button" class="button secondary small" data-calendar="${s.id}">Add to calendar</button>` : ''}
               <button type="button" class="button danger small cancel-scheduled-btn" data-id="${s.id}">Cancel reservation</button>
@@ -1270,7 +1275,12 @@
           <p class="form-hint">${esc(data.trend_from)} through ${esc(data.trend_to)} (UTC), within your selected dates. Net includes paid and pending fares.</p>
           ${days.length ? `<div class="report-table-scroll" tabindex="0" role="region" aria-label="Daily earnings in ${esc(row.currency)}"><table class="report-table"><caption class="sr-only">Daily earnings in ${esc(row.currency)}</caption><thead><tr><th scope="col">Date</th><th scope="col">Trips</th><th scope="col">Net earnings</th><th scope="col">Awaiting payment</th></tr></thead><tbody>${days.map(day => `<tr><th scope="row">${esc(day.date)}</th><td>${day.trips}</td><td>${amount(day.net, row.currency)}<meter min="0" max="${peak}" value="${Math.max(0, Number(day.net))}" aria-label="Net earnings for ${esc(day.date)}">${amount(day.net, row.currency)}</meter></td><td>${amount(day.pending_net, row.currency)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">No completed trips in this daily breakdown. Select an earlier end date to view older days.</p>'}
         </div>`;
-    }).join('') : '<div class="panel empty-state">No completed trips in this period. Try a different date range.</div>');
+    }).join('') : '');
+    const earnings = $('#earnings-content');
+    for (const row of data.demo_totals) {
+      earnings.insertAdjacentHTML('beforeend', `<article class="panel"><h2>Online demo earnings</h2><p>${row.trips} completed trips · Rider share ${amount(row.net, row.currency)}</p></article>`);
+    }
+    if (!earnings.children.length) earnings.textContent = 'No completed trips in this period.';
   }
   async function loadStats() {
     const output = $('#stats-content');
@@ -1380,6 +1390,10 @@
     state.socket = socket;
     socket.onmessage = event => {
       const data = JSON.parse(event.data);
+      if (data.event === 'offers_changed' && Number.isSafeInteger(data.offer_id)) {
+        offerListVersion++;
+        document.querySelector(`[data-offer="${data.offer_id}"]`)?.closest('.offer-card')?.remove();
+      }
       if (data.event === 'connected') { socketFailures = 0; ui.text($('#connection-status'), 'Live updates connected'); return; }
       if (data.event === 'chat_message' && data.ride_id === chatRide?.id) loadTripMessages(true);
       if (data.event !== 'pong' && !document.hidden) { clearTimeout(refreshTimer); refreshTimer = setTimeout(() => sync().catch(error => toast(error.message,true)), 200); }
@@ -1764,12 +1778,12 @@
         </div>
         <label>Payment method
           <select id="payment-method">
-            <option value="CASH">Cash · pay your rider</option>
+            <option value="CASH">COD · pay your rider</option>
             <option value="WALLET">Nori Wallet · prepay with demo credits</option>
             <option value="SSL_DEMO">SSLCOMMERZ · demo prepayment</option>
-            ${config.cardPayments ? '<option value="CARD">Card · pay after your trip</option>' : ''}
           </select>
         </label>
+        <a id="quote-invoice" class="plain-link" target="_blank" rel="noopener" hidden>Print unpaid invoice ↗</a>
         <p id="payment-hint" class="form-hint" aria-live="polite">Pay your rider in cash after the trip.</p>
         <button type="button" id="booking-wallet-link" class="plain-link" hidden>Open Nori Wallet to top up →</button>
         <button id="request-ride" class="button full">${isSchedule ? 'Confirm scheduled ride' : 'Request a ride'} <span>→</span></button>
@@ -1781,17 +1795,23 @@
     $('#quote-result').focus({preventScroll:true});
     if (!window.NoriBookingSheet?.reveal($('#quote-result'))) $('#quote-result').scrollIntoView({block:'nearest', behavior:scrollBehavior()});
 
+    $('#quote-invoice').addEventListener('click', event => {
+      event.currentTarget.href = `/app/quotes/${quote.id}/invoice/?method=${$('#payment-method').value}&coupon=${encodeURIComponent(state.appliedPromo || '')}`;
+    });
     $('#booking-wallet-link').addEventListener('click', () => changeTab('wallet').catch(error => toast(error.message, true)));
     $('#payment-method').addEventListener('change', async () => {
       const method = $('#payment-method').value;
       const demo = isDemoMethod(method);
+      const invoice = $('#quote-invoice');
+      invoice.hidden = !demo;
+      invoice.href = `/app/quotes/${quote.id}/invoice/?method=${method}&coupon=${encodeURIComponent(state.appliedPromo || '')}`;
       ui.hide($('#booking-wallet-link'), method !== 'WALLET');
       ui.text($('#request-ride'), demo ? (isSchedule ? 'Prepay & reserve · demo →' : 'Prepay & request ride · demo →') : (isSchedule ? 'Confirm scheduled ride →' : 'Request a ride →'));
-      ui.text($('#payment-hint'), method === 'SSL_DEMO' ? 'Demo bKash, Nagad, card, or bank checkout. Pay before booking; cancellations get a full simulated refund.' : method === 'WALLET' ? 'Pay before booking with Nori Wallet demo credits. Checking balance…' : method === 'CASH' ? 'Pay your rider in cash after the trip.' : 'Pay by card after your trip.');
+      ui.text($('#payment-hint'), method === 'SSL_DEMO' ? 'Demo bKash, Nagad, card, or bank checkout. Pay before booking; refunds depend on whether the trip has started.' : method === 'WALLET' ? 'Pay before booking with Nori Wallet demo credits. Checking balance…' : method === 'CASH' ? 'Pay your rider in cash after the trip.' : 'Pay by card after your trip.');
       if (method === 'WALLET') {
         try {
           const wallet = await api('payments/wallet/');
-          if ($('#payment-method')?.value === 'WALLET' && state.quote?.id === quote.id) ui.text($('#payment-hint'), `Demo balance: ${wallet.currency} ${Number(wallet.balance).toFixed(2)}. ${wallet.currency !== quote.currency ? 'Wallet currency does not match this fare.' : Number(wallet.balance) < Number(state.couponTotal ?? quote.fare) ? 'Top up before confirming this ride.' : 'Your fare will be deducted when you confirm.'} Cancelled bookings receive a full demo refund.`);
+          if ($('#payment-method')?.value === 'WALLET' && state.quote?.id === quote.id) ui.text($('#payment-hint'), `Demo balance: ${wallet.currency} ${Number(wallet.balance).toFixed(2)}. ${wallet.currency !== quote.currency ? 'Wallet currency does not match this fare.' : Number(wallet.balance) < Number(state.couponTotal ?? quote.fare) ? 'Top up before confirming this ride.' : 'Your fare will be deducted when you confirm.'}`);
         } catch (error) { if ($('#payment-method')?.value === 'WALLET') ui.text($('#payment-hint'), error.message); }
       }
     });
@@ -1888,6 +1908,7 @@
     toast('Security question and answer saved.');
   });
   onForm('#save-place-form', async (data, form) => {
+    if (!data.latitude || !data.longitude) throw new Error('Select an address from the search results.');
     const editId = editingPlaceId;
     const place = await api(editId ? `rides/saved-places/${editId}/` : 'rides/saved-places/', {method:editId ? 'PATCH' : 'POST', data});
     const suggestions = $('#offer-saved-places');
@@ -1973,7 +1994,7 @@
     if (!pendingCancellation) return;
     const preview = pendingCancellation;
     try {
-      state.selected = await api(`rides/${preview.ride_id}/actions/`, {method:'POST', data:{action:'cancel', reason:data.reason, expected_cancellation_fee:preview.fee}});
+      state.selected = await api(`rides/${preview.ride_id}/actions/`, {method:'POST', data:{action:'cancel', reason:data.reason, expected_cancellation_fee:preview.fee, expected_status:preview.status}});
       if (state.active?.id === preview.ride_id) state.active = null;
       pendingCancellation = null;
       $('#cancellation-dialog').close();
@@ -2002,11 +2023,15 @@
     // Keep successful suggestions briefly in this page only. Typing and blur
     // still cancel obsolete requests; no personal searches go into storage.
     const suggestions = new Map();
-    ['pickup', 'destination'].forEach(kind => {
+    ['pickup', 'destination', 'saved', 'offer-origin', 'offer-destination'].forEach(kind => {
       const input = $(`#${kind}-label`);
       const dropdown = $(`#${kind}-places`);
       if (!input || !dropdown) return;
 
+      const fields = input.form?.elements;
+      const pointName = kind.replace('offer-', '');
+      const lat = kind === 'saved' ? fields.latitude : fields?.namedItem(pointName + '_lat');
+      const lon = kind === 'saved' ? fields.longitude : fields?.namedItem(pointName + '_lon');
       input.setAttribute('role', 'combobox');
       input.setAttribute('aria-autocomplete', 'list');
       input.setAttribute('aria-controls', dropdown.id);
@@ -2073,7 +2098,11 @@
             btn.addEventListener('click', e => {
               e.preventDefault();
               e.stopPropagation();
-              choosePoint(kind, btn.dataset.lat, btn.dataset.lon, btn.dataset.label);
+              if (lat && lon) {
+                input.value = btn.dataset.address || btn.dataset.label;
+                lat.value = Number(btn.dataset.lat).toFixed(6);
+                lon.value = Number(btn.dataset.lon).toFixed(6);
+              } else choosePoint(kind, btn.dataset.lat, btn.dataset.lon, btn.dataset.label);
               collapse();
               if (kind === 'pickup' && !$('#destination-label')?.value) {
                 $('#destination-label')?.focus();
@@ -2087,6 +2116,7 @@
 
       input.addEventListener('focus', () => search(input.value.trim()));
       input.addEventListener('input', () => {
+        if (lat && lon) { lat.value = ''; lon.value = ''; }
         collapse();
         clearTimeout(timer);
         controller?.abort();
@@ -2110,6 +2140,19 @@
   }
 
   async function start() {
+    document.querySelectorAll('#ride-offers select[name="method"]').forEach(select => {
+      const invoice = select.form.querySelector('[data-offer-invoice]');
+      const channel = select.form.querySelector('[data-offer-channel]');
+      const update = () => {
+        invoice.hidden = !isDemoMethod(select.value);
+        const url = new URL(invoice.href);
+        url.searchParams.set('method', select.value);
+        invoice.href = url;
+        channel.hidden = select.value !== 'SSL_DEMO';
+      };
+      select.addEventListener('change', update);
+      update();
+    });
     setupMap(); setupMapFocus(); setupPlaceSearch(); setupStopPlanner(); setupQuickActions(); connect();
     if (config.user.role === 'RIDER') {
       const params = new URLSearchParams(location.search);

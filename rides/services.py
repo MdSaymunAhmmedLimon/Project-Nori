@@ -102,7 +102,7 @@ def create_quote(user, data):
         rider=user, **data, distance_km=estimated,
         estimated_minutes=max(1, math.ceil(route["duration_seconds"] / 60)),
         route_geometry=route["geometry"],
-        **charges, platform_fee=charges["service_charge"] + charges["vat_amount"],
+        **charges, platform_fee=money(charges["fare"] * Decimal("0.20")),
         currency=settings.RIDE_CURRENCY, expires_at=timezone.now() + timedelta(minutes=10),
         vehicle_class=vehicle_class,
     )
@@ -209,6 +209,7 @@ def driver_is_eligible(profile, *, require_online=True):
     now = timezone.now()
     return (
         profile.user.is_active and profile.user.role == "DRIVER"
+        and not DriverProfile.objects.blocked_from_rides().filter(pk=profile.pk).exists()
         and profile.verification_status == DriverProfile.Verification.APPROVED
         and profile.license_expiry_date >= timezone.localdate()
         and (profile.is_online or not require_online)
@@ -234,7 +235,7 @@ def dispatch_ride(ride_id):
         location_updated_at__gte=timezone.now() - timedelta(seconds=settings.LOCATION_MAX_AGE_SECONDS),
         latitude__isnull=False, longitude__isnull=False,
         vehicle__vehicle_class=vclass, vehicle__seats__gte=ride.quote.passenger_count,
-    ).exclude(user_id__in=busy)
+    ).exclude(user_id__in=busy).exclude(pk__in=DriverProfile.objects.blocked_from_rides().values('pk'))
 
     nearby = []
     existing_offers = ride.offers.all()
@@ -297,8 +298,8 @@ def accept_offer(user, offer_id):
     ride.driver = user
     ride.accepted_at = timezone.now()
     record_status(ride, Ride.Status.ACCEPTED)
-    for driver_id in ride.offers.exclude(driver=user).values_list("driver_id", flat=True):
-        publish(driver_id, "offers_changed")
+    for other in ride.offers.exclude(driver=user).values("id", "driver_id"):
+        publish(other["driver_id"], "offers_changed", offer_id=other["id"])
     return ride
 
 
@@ -322,15 +323,21 @@ def cancellation_fee_for(user, ride):
     return Decimal("0.00")
 
 
+def can_cancel(user, ride):
+    if ride.status == Ride.Status.IN_PROGRESS:
+        return ride.driver_id == user.pk and ride.payment_method in ("WALLET", "SSL_DEMO")
+    return ride.status in ACTIVE_STATUSES
+
+
 def cancellation_preview(user, ride_id):
     ride = Ride.objects.select_related("quote").filter(pk=ride_id).first()
     if not ride or user.pk not in {ride.rider_id, ride.driver_id}:
         raise NotFound()
-    if ride.status not in ACTIVE_STATUSES or ride.status == Ride.Status.IN_PROGRESS:
+    if not can_cancel(user, ride):
         raise Conflict("This ride can no longer be cancelled.")
     from payments.models import DEMO_METHODS
     return {"ride_id": str(ride.pk), "fee": str(cancellation_fee_for(user, ride)), "currency": ride.quote.currency,
-        "refund_note": "Any demo prepayment is returned to your Nori Wallet." if ride.payment_method in DEMO_METHODS else "No trip fare is collected for this cancelled ride. A cancellation fee may apply.", "status": ride.status}
+        "refund_note": ("75% of the payment will be refunded. Your rider account will be restricted for six hours." if ride.started_at else "The full payment will be refunded to the original payment method.") if ride.payment_method in DEMO_METHODS else "No trip fare is collected for this cancelled ride. A cancellation fee may apply.", "status": ride.status}
 
 
 @transaction.atomic
@@ -363,7 +370,7 @@ def cancel_operational_ride(user, ride_id, *, reason):
 
 
 @transaction.atomic
-def transition_ride(user, ride_id, action, reason="", expected_cancellation_fee=None):
+def transition_ride(user, ride_id, action, reason="", expected_cancellation_fee=None, expected_status=None):
     if user.role == "DRIVER":
         if not DriverProfile.objects.select_for_update().filter(user=user).first():
             raise NotFound()
@@ -373,9 +380,11 @@ def transition_ride(user, ride_id, action, reason="", expected_cancellation_fee=
     if action == "cancel":
         if ride.status == Ride.Status.CANCELLED and ride.cancelled_by_id == user.pk:
             return ride
-        if ride.status not in ACTIVE_STATUSES or ride.status == Ride.Status.IN_PROGRESS:
+        if not can_cancel(user, ride):
             raise Conflict("This ride can no longer be cancelled.")
 
+        if expected_status and ride.status != expected_status:
+            raise Conflict("Trip status changed. Review the cancellation terms again.")
         fee = cancellation_fee_for(user, ride)
         if expected_cancellation_fee is not None and expected_cancellation_fee != fee:
             raise Conflict("The cancellation fee changed. Close the dialog and review cancellation again before confirming.")
@@ -388,7 +397,10 @@ def transition_ride(user, ride_id, action, reason="", expected_cancellation_fee=
                 "currency": ride.quote.currency, "method": ride.payment_method,
             })
 
-        refund_quote(ride.quote_id)
+        interrupted = ride.status == Ride.Status.IN_PROGRESS and ride.payment_method in ("SSL_DEMO", "WALLET")
+        refund_quote(ride.quote_id, fraction=Decimal("0.75") if interrupted else Decimal("1"))
+        if interrupted:
+            DriverProfile.objects.filter(user=user).update(restricted_until=timezone.now() + timedelta(hours=6), is_online=False)
         ride.cancelled_at, ride.cancelled_by = timezone.now(), user
         cancel_msg = reason.strip()
         if fee > 0:
@@ -423,8 +435,12 @@ def transition_ride(user, ride_id, action, reason="", expected_cancellation_fee=
         Payment.objects.get_or_create(ride=ride, defaults={
             "amount": totals["total_fare"], "platform_fee": totals["platform_fee"],
             "currency": ride.quote.currency, "method": ride.payment_method,
+            "commission_due_at": ride.completed_at + timedelta(hours=12) if ride.payment_method == "CASH" and Decimal(totals["platform_fee"]) > 0 else None,
             "status": "PAID" if free else "PENDING", "paid_at": timezone.now() if free else None,
         })
+        if ride.payment_method == "CASH" and Decimal(totals["platform_fee"]) > 0:
+            notify(user.pk, f"COD commission due: {ride.quote.currency} {totals['platform_fee']}. Pay within 12 hours to keep ride access.",
+                   ride.pk, action_url="/app/?workspace=personal#ride-offers")
         # Check referral reward on rider's first completed ride
         from accounts.models import Referral
         if ride.payment_method not in ("WALLET", "SSL_DEMO") and Ride.objects.filter(rider=ride.rider, status=Ride.Status.COMPLETED).exclude(payment_method__in=["WALLET", "SSL_DEMO"]).count() == 1:

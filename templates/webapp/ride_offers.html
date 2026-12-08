@@ -1,28 +1,55 @@
 {% load tz %}
 <article class="panel" id="ride-offers">
   <div class="panel-heading"><h2>Ride offers</h2></div>
+  {% if offer_error %}<p role="alert">{{ offer_error }}</p>{% endif %}
+  {% if restricted_until %}<p role="status">Ride access restricted until {{ restricted_until }}.</p>{% endif %}
+  {% for message in messages %}<p role="status">{{ message }}</p>{% endfor %}
+  {% for debt in commission_dues %}
+  <form method="post" action="{% url 'webapp:report-remittance' debt.pk %}">{% csrf_token %}
+    <p>COD commission balance −{{ debt.currency }} {{ debt.platform_fee }}. Due {{ debt.commission_due_at }}. Overdue balances suspend ride access until payment is verified.</p>
+    {% if app_config.cardPayments %}<button class="button" name="checkout" value="1" formnovalidate>Pay commission by card</button>{% else %}
+    <p>After transferring the commission to the platform, send the transaction reference for verification.</p>
+    <label>Payment reference<input name="reference" maxlength="100" value="{{ debt.remittance_reference }}" required></label>
+    <button class="button secondary">Submit repayment reference</button>{% endif %}
+  </form>{% endfor %}
   {% if can_post_offer %}
     <details {% if offer_form.errors %}open{% endif %}>
       <summary>Offer a ride</summary>
       <form method="post" action="?workspace=personal#ride-offers">
         {% csrf_token %}
-        <p>Enter an address or choose a saved place.</p>
+        <p>Search for each address and select a result.</p>
         <datalist id="offer-saved-places">{% for place in offer_places %}<option data-id="{{ place.pk }}" value="{{ place.address }}">{{ place.label }}</option>{% endfor %}</datalist>
         {{ offer_form.non_field_errors }}
-        <p>{{ offer_form.origin.label_tag }} {{ offer_form.origin }} {{ offer_form.origin.errors }}</p>
-        <p>{{ offer_form.destination.label_tag }} {{ offer_form.destination }} {{ offer_form.destination.errors }}</p>
+        <div class="location-input">{{ offer_form.origin.label_tag }} {{ offer_form.origin }} {{ offer_form.origin.errors }}
+          <div id="offer-origin-places" class="places-dropdown" hidden></div>
+          {{ offer_form.origin_lat.as_hidden }} {{ offer_form.origin_lon.as_hidden }}
+          {% if offer_form.origin_lat.errors or offer_form.origin_lon.errors %}<p>Select a location from search results.</p>{% endif %}</div>
+        <div class="location-input">{{ offer_form.destination.label_tag }} {{ offer_form.destination }} {{ offer_form.destination.errors }}
+          <div id="offer-destination-places" class="places-dropdown" hidden></div>
+          {{ offer_form.destination_lat.as_hidden }} {{ offer_form.destination_lon.as_hidden }}
+          {% if offer_form.destination_lat.errors or offer_form.destination_lon.errors %}<p>Select a location from search results.</p>{% endif %}</div>
         <p><label for="{{ offer_form.departure.id_for_label }}">Departure ({% get_current_timezone as zone %}{{ zone }})</label> {{ offer_form.departure }} {{ offer_form.departure.errors }}</p>
+        <p><label>Fare ({{ app_config.currency }}) {{ offer_form.fare }}</label>{{ offer_form.fare.errors }}</p>
         <button class="button primary" type="submit">Post ride offer</button>
       </form>
     </details>
   {% elif user.role == 'DRIVER' %}
-    <p>An approved rider profile and a current license are required to post an offer.</p>
+    <p>Posting requires an approved profile, a current license, and unrestricted ride access.</p>
   {% endif %}
   {% for offer in offers %}
     <p><strong>{{ offer.origin }} &rarr; {{ offer.destination }}</strong>
       {% if offer.saved_match %}<span class="pill">Your saved place</span>{% endif %}<br>
       {{ offer.departure|date:"M j, Y, H:i T" }} · {{ offer.driver.get_full_name|default:offer.driver.username }}
+      {% if offer.fare %} · {{ app_config.currency }} {{ offer.fare }}{% endif %}
     </p>
+    {% if user.role == 'RIDER' and offer.coordinates and offer.fare %}
+    <details><summary>Interested in this ride?</summary><form method="post">{% csrf_token %}
+      <input type="hidden" name="confirm_offer" value="{{ offer.pk }}">
+      <label>Payment method<select name="method"><option value="CASH">COD</option><option value="WALLET">Nori Wallet (demo)</option><option value="SSL_DEMO">SSLCOMMERZ (demo)</option></select></label>
+      <a class="plain-link" href="{% url 'webapp:offer-invoice' offer.pk %}" data-offer-invoice hidden target="_blank" rel="noopener">Print unpaid invoice ↗</a>
+      <label hidden data-offer-channel>SSLCOMMERZ demo channel<select name="channel"><option value="BKASH">bKash</option><option value="NAGAD">Nagad</option><option value="CARD">Card</option><option value="BANK">Bank</option></select></label>
+      <button class="button">Confirm ride for {{ app_config.currency }} {{ offer.fare }}</button>
+    </form></details>{% endif %}
   {% empty %}
     <p>No upcoming ride offers.</p>
   {% endfor %}

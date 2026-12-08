@@ -73,7 +73,9 @@ def get_driver_balance(user):
     from payments.models import Payment
     from rides.models import RideTip
 
-    payments = Payment.objects.filter(ride__driver=user, ride__status="COMPLETED").exclude(method__in=["WALLET", "SSL_DEMO"])
+    # Legacy cash settlements predate the per-trip commission ledger.
+    payments = Payment.objects.filter(ride__driver=user, ride__status="COMPLETED",
+        commission_due_at__isnull=True, method__in=["CASH", "CARD"])
     rev = payments.aggregate(revenue=Sum("amount"), fees=Sum("platform_fee"))
     gross = Decimal(str(rev["revenue"] or 0))
     fees = Decimal(str(rev["fees"] or 0))
@@ -93,7 +95,8 @@ def get_driver_balance(user):
     ).aggregate(total=Sum("amount"))["total"]
     total_withdrawn = Decimal(str(payouts or 0))
 
-    return max(Decimal("0.00"), total_income - total_withdrawn)
+    debt = Payment.objects.filter(ride__driver=user, commission_due_at__isnull=False, commission_paid_at__isnull=True).aggregate(total=Sum("platform_fee"))["total"] or Decimal("0")
+    return total_income - total_withdrawn - debt
 
 
 @transaction.atomic

@@ -110,7 +110,7 @@ class EarningsView(APIView):
         qs = Payment.objects.filter(
             ride__driver=request.user,
             ride__status="COMPLETED",
-        ).exclude(method__in=["WALLET", "SSL_DEMO"])
+        )
 
         # Optional date range filters
         date_from = request.query_params.get("date_from")

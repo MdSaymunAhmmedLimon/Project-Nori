@@ -87,16 +87,18 @@ def attach_prepayment(ride, prepayment):
 
 
 @transaction.atomic
-def refund_quote(quote_id):
+def refund_quote(quote_id, *, fraction=Decimal('1')):
     payment = DemoPrepayment.objects.select_for_update().filter(quote_id=quote_id).first()
     if not payment or payment.status == "REFUNDED":
         return
+    from rides.geo import money
+    returned = money(payment.amount * fraction)
     if payment.method == "WALLET":
         wallet = Wallet.objects.select_for_update().get(user_id=payment.user_id)
-        wallet.balance += payment.amount
+        wallet.balance += returned
         wallet.save(update_fields=["balance"])
         WalletTransaction.objects.create(wallet=wallet, prepayment=payment, kind="REFUND",
-            amount=payment.amount, balance_after=wallet.balance, description="Cancelled booking · demo credits returned")
+            amount=returned, balance_after=wallet.balance, description="Cancelled booking · demo credits returned")
     payment.status, payment.refunded_at = "REFUNDED", timezone.now()
     payment.save(update_fields=["status", "refunded_at"])
-    Payment.objects.filter(ride__quote_id=quote_id, method__in=DEMO_METHODS).update(status="REFUNDED")
+    Payment.objects.filter(ride__quote_id=quote_id, method__in=DEMO_METHODS).update(status="REFUNDED", refunded_amount=returned)

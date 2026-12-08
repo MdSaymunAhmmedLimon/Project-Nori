@@ -105,6 +105,7 @@ class RequestRideSerializer(WritableFieldsOnlyMixin, serializers.Serializer):
 
 
 class ActionSerializer(WritableFieldsOnlyMixin, serializers.Serializer):
+    expected_status = serializers.ChoiceField(choices=Ride.Status.choices, required=False)
     expected_cancellation_fee = serializers.DecimalField(max_digits=10, decimal_places=2, min_value=0, required=False)
     action = serializers.ChoiceField(choices=["arriving", "arrived", "start", "complete", "cancel"])
     reason = serializers.CharField(max_length=300, required=False, allow_blank=True, default="")
@@ -226,7 +227,7 @@ class RideSerializer(serializers.ModelSerializer):
         except Payment.DoesNotExist:
             return None
         return {"id": str(payment.pk), "amount": str(payment.amount), "currency": payment.currency,
-                "status": payment.status, "method": payment.method, "paid_at": payment.paid_at, "is_demo": payment.is_demo}
+                "status": payment.status, "method": payment.method, "paid_at": payment.paid_at, "is_demo": payment.is_demo, "refunded_amount": str(payment.refunded_amount)}
 
 
 class OfferSerializer(serializers.ModelSerializer):

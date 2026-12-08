@@ -6,7 +6,7 @@
   const running = new Set();
   const active = new WeakMap();
   const ripples = new Set();
-  const modes = ['cinematic', 'flat', 'calm', 'off'];
+  const modes = ['cinematic', 'flat'];
   let switchingFrame = 0;
   let heldPress = null;
   const releasedPresses = new WeakMap();
@@ -124,7 +124,7 @@
       control.disabled = false;
       control.value = chosen;
       control.title = preference.matches ? 'Your device reduces motion. You can still choose 3D or 2D icons.'
-        : '3D: dimensional icons and motion. 2D: flat icons and smooth motion. Calm: gentle fades. Off: no motion.';
+        : '3D: dimensional icons and motion. 2D: flat icons and smooth motion.';
     }
   }
   window.NoriMotion = {scene, mode:motion, pose, cancel};
