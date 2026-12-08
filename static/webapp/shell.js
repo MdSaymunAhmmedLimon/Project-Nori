@@ -8,8 +8,35 @@
   theme.value = document.documentElement.dataset.theme;
   theme.addEventListener('change', () => {
     document.documentElement.dataset.theme = theme.value;
+    document.querySelector('meta[name="theme-color"]').content = theme.value === 'light' ? '#f4f7f6' : '#0b131a';
     try { localStorage.setItem('nori-theme', theme.value); } catch (_) {}
   });
+  // Keep the existing preference handlers and stored values. A binary control
+  // on narrow screens avoids opening a system picker for two choices.
+  const compactHeader = matchMedia('(max-width: 760px)');
+  for (const select of [theme, document.getElementById('motion-mode')]) {
+    if (!select) continue;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'preference-toggle';
+    const sync = () => {
+      const selected = select.selectedOptions[0];
+      button.textContent = selected.text;
+      button.setAttribute('aria-label', select.getAttribute('aria-label') + ': ' + selected.text + '. Switch to ' + select.options[1 - select.selectedIndex].text);
+      button.disabled = select.disabled;
+      select.hidden = compactHeader.matches;
+      button.hidden = !compactHeader.matches;
+    };
+    select.after(button);
+    button.addEventListener('click', () => {
+      select.selectedIndex = 1 - select.selectedIndex;
+      select.dispatchEvent(new Event('change', {bubbles: true}));
+    });
+    select.addEventListener('change', sync);
+    compactHeader.addEventListener('change', sync);
+    new MutationObserver(sync).observe(select, {attributes: true, attributeFilter: ['disabled']});
+    sync();
+  }
   const operationsNav = document.querySelector('.ops-nav');
   function positionOperationsNav() {
     const active = operationsNav?.querySelector('[aria-current="page"]');

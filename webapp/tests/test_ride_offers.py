@@ -57,7 +57,10 @@ class RideOfferTests(TestCase):
         self.client.force_login(self.rider)
         invoice_url = f"/app/offers/{offer.pk}/invoice/"
         self.assertContains(self.client.get(invoice_url, {"method": "WALLET"}), "Unpaid fare invoice")
-        self.assertEqual(self.client.get(invoice_url, {"method": "CASH"}).status_code, 404)
+        self.assertContains(self.client.get(invoice_url, {"method": "CASH"}), "Unpaid fare invoice")
+        response = self.client.post("/app/", {"confirm_offer": offer.pk, "method": "WALLET", "reviewed_fare": "249.00"})
+        self.assertContains(response, "Review the updated offer")
+        self.assertFalse(Ride.objects.exists())
         for _ in range(2):
             response = self.client.post("/app/", {"confirm_offer": offer.pk, "method": "SSL_DEMO", "channel": "BKASH"})
             self.assertEqual(response.status_code, 302)
@@ -67,3 +70,23 @@ class RideOfferTests(TestCase):
         self.assertEqual(ride.payment.driver_share, 200)
         self.assertEqual(ride.payment.vat_share, 37.5)
         self.assertEqual(len(self.client.get("/app/").context["offers"]), 0)
+
+    def test_own_offer_management_and_cancellation(self):
+        self.client.force_login(self.driver)
+        self.client.post("/app/", self.data)
+        offer = DriverRideOffer.objects.get()
+        url = f"/app/offers/{offer.pk}/manage/"
+        stranger = User.objects.create_user("otherdriver", "other@example.test", role="DRIVER")
+        self.client.force_login(stranger)
+        self.assertEqual(self.client.post(url, {"action": "delete"}).status_code, 404)
+        self.client.force_login(self.driver)
+        self.assertEqual(self.client.post(url, {**self.data, "fare": "275", "action": "edit"}).status_code, 302)
+        offer.refresh_from_db()
+        self.assertEqual(offer.fare, 275)
+        self.assertEqual(self.client.post(url, {"action": "cancel"}).status_code, 302)
+        self.client.force_login(self.rider)
+        self.assertFalse(self.client.get("/app/").context["offers"])
+        self.assertContains(self.client.post("/app/", {"confirm_offer": offer.pk, "method": "CASH"}), "no longer available")
+        self.client.force_login(self.driver)
+        self.assertEqual(self.client.post(url, {"action": "delete"}).status_code, 302)
+        self.assertFalse(DriverRideOffer.objects.exists())

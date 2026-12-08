@@ -13,8 +13,24 @@ from drivers.models import DriverProfile
 from rides.models import DriverRideOffer, SavedPlace
 
 
-class RideOfferForm(forms.ModelForm):
+class DepartureEditForm(forms.ModelForm):
     fare = forms.DecimalField(min_value=Decimal("0.01"), max_digits=10, decimal_places=2)
+    departure = forms.DateTimeField(
+        widget=forms.DateTimeInput(format="%Y-%m-%dT%H:%M", attrs={"type": "datetime-local"}),
+    )
+
+    class Meta:
+        model = DriverRideOffer
+        fields = ("departure", "fare")
+
+    def clean_departure(self):
+        departure = self.cleaned_data["departure"]
+        if departure <= timezone.now():
+            raise forms.ValidationError("Choose a future departure.")
+        return departure
+
+
+class RideOfferForm(DepartureEditForm):
     origin_lat = forms.DecimalField(min_value=-90, max_value=90, decimal_places=6)
     origin_lon = forms.DecimalField(min_value=-180, max_value=180, decimal_places=6)
     destination_lat = forms.DecimalField(min_value=-90, max_value=90, decimal_places=6)
@@ -24,16 +40,9 @@ class RideOfferForm(forms.ModelForm):
         model = DriverRideOffer
         fields = ["origin", "destination", "departure", "fare"]
         widgets = {
-            "origin": forms.TextInput(attrs={"id": "offer-origin-label", "autocomplete": "off"}),
-            "destination": forms.TextInput(attrs={"id": "offer-destination-label", "autocomplete": "off"}),
-            "departure": forms.DateTimeInput(attrs={"type": "datetime-local"}),
+            "origin": forms.TextInput(attrs={"id": "offer-origin-label", "autocomplete": "off", "placeholder": "Search pickup address"}),
+            "destination": forms.TextInput(attrs={"id": "offer-destination-label", "autocomplete": "off", "placeholder": "Search destination address"}),
         }
-
-    def clean_departure(self):
-        departure = self.cleaned_data["departure"]
-        if departure <= timezone.now():
-            raise forms.ValidationError("Choose a future departure.")
-        return departure
 
     def clean(self):
         data = super().clean()
@@ -50,17 +59,31 @@ def eligible_drivers():
     ).exclude(pk__in=DriverProfile.objects.blocked_from_rides().values('pk'))
 
 
+def departure_groups(driver):
+    groups = {name: [] for name in ("Active · Upcoming", "Booked", "Completed", "Cancelled", "Expired")}
+    now = timezone.now()
+    for offer in driver.driverrideoffer_set.select_related("booking").order_by("departure", "pk"):
+        if offer.cancelled_at or (offer.booking_id and offer.booking.status == "CANCELLED"):
+            name = "Cancelled"
+        elif offer.booking_id:
+            name = "Completed" if offer.booking.status == "COMPLETED" else "Booked"
+        else:
+            name = "Expired" if offer.departure <= now else "Active · Upcoming"
+        groups[name].append(offer)
+    return groups.items()
+
+
 def dashboard_offers(request):
     places = SavedPlace.objects.filter(user=request.user)
     matches = places.filter(Q(address__iexact=OuterRef("origin")) | Q(address__iexact=OuterRef("destination")))
     offers = DriverRideOffer.objects.filter(
-        booking__isnull=True, departure__gt=timezone.now(), driver_id__in=eligible_drivers().values("user_id"),
+        cancelled_at__isnull=True, booking__isnull=True, departure__gt=timezone.now(), driver_id__in=eligible_drivers().values("user_id"),
     ).select_related("driver").annotate(saved_match=Exists(matches)).order_by("-saved_match", "departure", "pk")
     return Paginator(offers, 10).get_page(request.GET.get("offer_page"))
 
 
 @transaction.atomic
-def confirm_offer(customer, offer_id, method, channel):
+def confirm_offer(customer, offer_id, method, channel, *, reviewed_fare=None, reviewed_departure=None):
     from payments.demo import attach_prepayment, prepay_quote
     from rides.geo import money
     from rides.models import ACTIVE_STATUSES, Ride
@@ -76,9 +99,12 @@ def confirm_offer(customer, offer_id, method, channel):
     if offer.booking_id and offer.booking.rider_id == customer.pk:
         return offer.booking
     profile = DriverProfile.objects.select_for_update().get(user_id=offer.driver_id)
-    if (offer.booking_id or offer.departure <= timezone.now() or not offer.coordinates
+    if (offer.cancelled_at or offer.booking_id or offer.departure <= timezone.now() or not offer.coordinates
             or not eligible_drivers().filter(pk=profile.pk).exists()):
         raise Conflict("This offer is no longer available.")
+    if ((reviewed_fare is not None and reviewed_fare != str(offer.fare))
+            or (reviewed_departure is not None and reviewed_departure != offer.departure.isoformat())):
+        raise Conflict("This departure changed. Review the updated offer before booking.")
     if Ride.objects.filter(Q(rider=customer) | Q(driver_id=offer.driver_id), status__in=ACTIVE_STATUSES).exists():
         raise Conflict("You or the rider already have an active trip.")
     coords = offer.coordinates

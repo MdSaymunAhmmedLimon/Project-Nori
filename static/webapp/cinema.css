@@ -1,13 +1,19 @@
 /* Shared dark theme. Surfaces stay quiet so routes and actions lead the page. */
 :root {
   color-scheme: dark;
-  --paper: #0c1421;
-  --ink: #e8eef5;
+  --paper: #0b131a;
+  --ink: #f0f7f5;
   --ink-dark: #f7faff;
-  --muted: #a4b2c4;
-  --line: #29374a;
-  --surface: #131f30;
-  --surface-soft: #142237;
+  --muted: #a6bfba;
+  --line: #2b4048;
+  --surface: #121f28;
+  --surface-soft: #182a32;
+  --positive-bg: #143a39;
+  --positive-text: #a3f4de;
+  --caution-bg: #352d22;
+  --caution-text: #f2d79c;
+  --negative-bg: #3a2434;
+  --negative-text: #ffc2cc;
   --accent: #8de3cd;
   --lime: #c9f68b;
   --error: #ffacb6;
@@ -82,9 +88,9 @@ input[type=checkbox], input[type=radio] { accent-color: var(--accent); }
 .place-results, .place-suggestions, .search-results, .autocomplete-results { background: #111f32; border-color: var(--line); }
 .place-results button, .place-suggestions button { background: #111f32; color: var(--ink); }
 .pill, .booking-step, .booking-saved-places, .booking-stops, .booking-preferences, .trip-preferences, .cancellation-total { background: #192c43; color: #c5d9ef; border-color: var(--line); }
-.pill.success, .fare-validity, .ops-notice, .readiness-list .ready > span { background: #143a39; color: #a3f4de; border-color: #2b655c; }
-.pill.warning, .fare-validity.expired, .demo-notice { background: #352d22; color: #f2d79c; border-color: #65543a; }
-.pill.error, .form-error, .errorlist, .error-message { background: #3a2434; color: #ffc2cc; border-color: #704157; }
+.pill.success, .fare-validity, .ops-notice, .readiness-list .ready > span { background: var(--positive-bg); color: var(--positive-text); border-color: currentColor; }
+.pill.warning, .fare-validity.expired, .demo-notice { background: var(--caution-bg); color: var(--caution-text); border-color: currentColor; }
+.pill.error, .form-error, .errorlist, .error-message { background: var(--negative-bg); color: var(--negative-text); border-color: currentColor; }
 .journey-shortcuts button, .journey-shortcuts button:first-child { background: #111e31; border-color: var(--line); color: var(--ink); box-shadow: var(--shadow); }
 .journey-shortcuts button:first-child { background: linear-gradient(110deg, #163137, #122036); border-color: #31585d; }
 .journey-shortcuts button:hover { border-color: #83eddc88; box-shadow: 0 8px 25px #0003; }

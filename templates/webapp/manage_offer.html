@@ -1,0 +1,25 @@
+{% extends 'webapp/base.html' %}
+{% block title %}Manage departure · Nori{% endblock %}
+{% block content %}
+<section class="receipt-page wrap"><a class="plain-link" href="{% url 'webapp:dashboard' %}?workspace=personal#ride-offers">← Ride offers</a>
+<article class="panel"><h1>Manage departure</h1><p>{{ offer.origin }} → {{ offer.destination }}</p>
+{% if error %}<p role="alert">{{ error }}</p>{% else %}
+{% if preview %}<button class="button secondary" type="button" data-confirm="cancel-booking">Cancel booked departure</button>
+<dialog id="cancel-booking" aria-labelledby="booked-title"><h2 id="booked-title">Cancel the customer's ride?</h2>
+<p>{{ preview.refund_note }} Cancellation fee · {{ preview.currency }} {{ preview.fee }}</p>
+<form method="post">{% csrf_token %}<input type="hidden" name="status" value="{{ preview.status }}"><input type="hidden" name="fee" value="{{ preview.fee }}">
+<button class="button" name="action" value="cancel">Confirm cancellation</button></form>
+<form method="dialog"><button class="button secondary" autofocus>Keep ride</button></form></dialog>{% endif %}
+{% if editable %}<form method="post">{% csrf_token %}
+{{ form.non_field_errors }}
+<label>Departure in Bangladesh time {{ form.departure }}</label>{{ form.departure.errors }}
+<label>Fare in BDT {{ form.fare }}</label>{{ form.fare.errors }}
+<button class="button" name="action" value="edit">Save changes</button></form>
+{% endif %}
+{% if not offer.booking_id %}
+{% if editable %}<button class="button secondary" type="button" data-confirm="cancel-offer">Cancel departure</button>
+<dialog id="cancel-offer" aria-labelledby="cancel-title"><h2 id="cancel-title">Cancel this departure?</h2><p>Customers will no longer be able to book it. The cancelled offer stays in your history.</p><form method="post">{% csrf_token %}<button class="button" name="action" value="cancel">Confirm cancellation</button></form><form method="dialog"><button class="button secondary" autofocus>Keep departure</button></form></dialog>{% endif %}
+<button class="button secondary" type="button" data-confirm="delete-offer">Delete unused offer</button>
+<dialog id="delete-offer" aria-labelledby="delete-title"><h2 id="delete-title">Delete unused offer?</h2><p>This permanently removes this departure from your offers.</p><form method="post">{% csrf_token %}<button class="button" name="action" value="delete">Confirm deletion</button></form><form method="dialog"><button class="button secondary" autofocus>Keep offer</button></form></dialog>{% endif %}{% endif %}</article></section>
+{% endblock %}
+{% block scripts %}<script>document.querySelectorAll('[data-confirm]').forEach(button => button.addEventListener('click', () => document.getElementById(button.dataset.confirm).showModal()));</script>{% endblock %}

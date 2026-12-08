@@ -103,6 +103,7 @@
     return layer;
   }
   function begin(node, kind) {
+    if (matchMedia('(max-width: 768px), (prefers-reduced-motion: reduce)').matches) return null;
     if (!(node instanceof HTMLElement) || !node.isConnected || node.matches(excluded) || node.closest('[data-motion-quiet], #workspace-stage') || mode() === 'off' || document.hidden) return null;
     // Short inline counters/labels need an atomic box for CSS transforms. Long
     // prose retains its normal wrapping and uses the outgoing visual's 3D exit.

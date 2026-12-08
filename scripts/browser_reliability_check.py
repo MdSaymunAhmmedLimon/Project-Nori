@@ -30,11 +30,23 @@ def run_scenarios(browser, base, sessions, rider, driver, administrator):
         return page
 
     def screenshots(page, name):
-        for width in (1440, 768, 390, 320):
-            page.set_viewport_size({"width": width, "height": 1000})
+        viewports = [(width, 844) for width in (320, 360, 375, 390, 412, 430, 768)]
+        viewports.extend([(1024, 768), (1280, 720), (1366, 768), (1440, 900), (1920, 1080), (2560, 1440)])
+        for width, height in viewports:
+            page.set_viewport_size({"width": width, "height": height})
             expect(page.locator("body")).to_be_visible()
-            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), (name, width)
-            page.screenshot(path=str(artifacts / f"{name}-{width}.png"), full_page=True, animations="disabled")
+            for theme in ("light", "dark"):
+                for appearance in ("flat", "cinematic"):
+                    page.evaluate("""([theme, appearance]) => {
+                        for (const [id, value] of [['theme-mode', theme], ['motion-mode', appearance]]) {
+                            const select = document.getElementById(id);
+                            select.value = value;
+                            select.dispatchEvent(new Event('change', {bubbles:true}));
+                        }
+                    }""", [theme, appearance])
+                    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), (name, width, theme, appearance)
+                if width in (320, 768, 1440):
+                    page.screenshot(path=str(artifacts / f"{name}-{width}-{theme}.png"), full_page=True, animations="disabled")
         page.set_viewport_size({"width": 1440, "height": 1000})
 
     guest = page_for()
@@ -43,6 +55,12 @@ def run_scenarios(browser, base, sessions, rider, driver, administrator):
     expect(guest.locator(".journey-steps li")).to_have_count(3)
     screenshots(guest, "home")
     guest.set_viewport_size({"width": 390, "height": 844})
+    theme = guest.get_by_role("button", name=re.compile("^Color theme"))
+    theme.click()
+    chosen = guest.locator("html").get_attribute("data-theme")
+    guest.reload()
+    expect(guest.locator("html")).to_have_attribute("data-theme", chosen)
+    expect(theme).to_have_text(chosen.title())
     guest.locator("#nav-toggle").click()
     expect(guest.locator("#nav-toggle")).to_have_attribute("aria-expanded", "true")
     guest.keyboard.press("Escape")

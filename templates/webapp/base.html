@@ -10,6 +10,7 @@
       let theme = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
       try { const stored = localStorage.getItem('nori-theme'); if (['light', 'dark'].includes(stored)) theme = stored; } catch (_) {}
       document.documentElement.dataset.theme = theme;
+      document.querySelector('meta[name="theme-color"]').content = theme === 'light' ? '#f4f7f6' : '#0b131a';
       let chosen = 'cinematic';
       try { const saved = localStorage.getItem('nori-motion'); if (['cinematic', 'flat'].includes(saved)) chosen = saved; } catch (_) {}
       document.documentElement.dataset.appearance = chosen === 'cinematic' ? '3d' : '2d';

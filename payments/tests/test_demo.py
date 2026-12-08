@@ -231,7 +231,7 @@ class DemoPaymentTests(APITestCase):
         self.assertContains(self.client.get(invoice), "Unpaid fare invoice")
         self.topup()
         ride = self.book().data
-        self.assertContains(self.client.get(invoice), "Payment invoice")
+        self.assertContains(self.client.get(invoice), "Payment receipt")
         self.assertContains(self.client.get(f"/app/rides/{ride['id']}/receipt/"), "Payment invoice")
         self.client.force_login(self.other)
         self.assertEqual(self.client.get(invoice).status_code, 404)

@@ -362,6 +362,7 @@ class RideMessage(models.Model):
 
 
 class DriverRideOffer(models.Model):
+    cancelled_at = models.DateTimeField(null=True, blank=True)
     fare = models.DecimalField(max_digits=10, decimal_places=2, null=True, validators=[MinValueValidator(Decimal("0.01"))])
     coordinates = models.JSONField(null=True)
     booking = models.OneToOneField(Ride, null=True, blank=True, on_delete=models.PROTECT)

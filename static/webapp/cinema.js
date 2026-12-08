@@ -50,6 +50,7 @@
     return bounds.bottom > 0 && bounds.top < innerHeight && bounds.right > 0 && bounds.left < innerWidth;
   }
   function animate(element, keyframes, delay = 0, duration = 480, kind = 'scene', hold = false) {
+    if (matchMedia('(max-width: 768px)').matches && ['arrival', 'surface', 'navigate'].includes(kind)) return null;
     if (!element?.animate || motion() === 'off' || document.hidden || !visible(element)) return null;
     const previous = active.get(element);
     const nextFrames = motion() === 'calm' ? [{opacity:.65}, {opacity:1}]

@@ -7,13 +7,14 @@
   <aside class="sidebar"><div class="user-card"><div class="avatar">{{ user.username|first|upper }}</div><strong>{{ user.first_name|default:user.username }}</strong><span class="role-label">{{ user.get_role_display }} account</span></div>
     <span class="sidebar-section-label">YOUR WORKSPACE</span>
     <nav class="workspace-nav" aria-label="Dashboard navigation">
-      <button type="button" data-tab="ride" class="nav-item active" aria-pressed="true" aria-label="{% if user.role == 'RIDER' %}Drive{% else %}Book a ride{% endif %}" title="{% if user.role == 'RIDER' %}Drive{% else %}Book a ride{% endif %}"><span>{% include 'webapp/icon.html' with name='ride' %}</span><span class="nav-label">{% if user.role == 'DRIVER' %}Drive{% else %}Book a ride{% endif %}</span></button>
+      <button type="button" data-tab="ride" class="nav-item active" aria-pressed="true" aria-label="{% if user.role == 'DRIVER' %}Drive{% else %}Book a ride{% endif %}" title="{% if user.role == 'DRIVER' %}Drive{% else %}Book a ride{% endif %}"><span>{% include 'webapp/icon.html' with name='ride' %}</span><span class="nav-label">{% if user.role == 'DRIVER' %}Drive{% else %}Book a ride{% endif %}</span></button>
+      {% if user.role == 'DRIVER' %}<button type="button" data-tab="ride-offers" class="nav-item" aria-pressed="false" aria-label="Ride offers"><span>{% include 'webapp/icon.html' with name='pin' %}</span><span class="nav-label">Ride offers</span></button>{% endif %}
       <button type="button" data-tab="history" class="nav-item" aria-pressed="false" aria-label="My trips" title="My trips"><span>{% include 'webapp/icon.html' with name='history' %}</span><span class="nav-label">My trips</span></button>
       {% if user.role == 'RIDER' %}<button type="button" data-tab="wallet" class="nav-item" aria-pressed="false" aria-label="Nori Wallet" title="Nori Wallet"><span>{% include 'webapp/icon.html' with name='wallet' %}</span><span class="nav-label">Nori Wallet</span></button>{% endif %}
       {% if user.role == 'DRIVER' %}<button type="button" data-tab="earnings" class="nav-item" aria-pressed="false" aria-label="Earnings" title="Earnings"><span>{% include 'webapp/icon.html' with name='wallet' %}</span><span class="nav-label">Earnings</span></button>{% endif %}
       <button type="button" data-tab="account" class="nav-item" aria-pressed="false" aria-label="My profile" title="My profile"><span>{% include 'webapp/icon.html' with name='account' %}</span><span class="nav-label">My profile</span></button>
       <button type="button" data-tab="notifications" class="nav-item" aria-pressed="false" aria-label="Activity" title="Activity"><span>{% include 'webapp/icon.html' with name='notifications' %}</span><span class="nav-label">Activity</span> <span id="notification-count" class="count-badge" hidden></span></button>
-      <button type="button" data-tab="stats" class="nav-item" aria-pressed="false" aria-label="{% if user.role == 'RIDER' %}Performance{% else %}My stats{% endif %}" title="{% if user.role == 'RIDER' %}Performance{% else %}My stats{% endif %}"><span>{% include 'webapp/icon.html' with name='stats' %}</span><span class="nav-label">{% if user.role == 'DRIVER' %}Performance{% else %}My stats{% endif %}</span></button>
+      <button type="button" data-tab="stats" class="nav-item" aria-pressed="false" aria-label="{% if user.role == 'DRIVER' %}Performance{% else %}My stats{% endif %}" title="{% if user.role == 'DRIVER' %}Performance{% else %}My stats{% endif %}"><span>{% include 'webapp/icon.html' with name='stats' %}</span><span class="nav-label">{% if user.role == 'DRIVER' %}Performance{% else %}My stats{% endif %}</span></button>
       {% if user.role == 'DRIVER' %}<button type="button" data-tab="payouts" class="nav-item" aria-pressed="false" aria-label="Payouts" title="Payouts"><span>{% include 'webapp/icon.html' with name='wallet' %}</span><span class="nav-label">Payouts</span></button>{% endif %}
     </nav><div class="sidebar-note"><span class="status-dot"></span><span id="connection-status">Connecting live updates…</span></div>
   </aside>
@@ -128,7 +129,7 @@
       </div></div><div class="ride-map-column"><div class="map-panel"><div class="map-caption"><span class="status-dot"></span><span id="map-instruction" role="status">{% if user.role == 'RIDER' %}Choose a pickup to start your journey{% else %}Your city, at a glance{% endif %}</span></div><div id="ride-map" aria-label="Interactive ride map"></div>
         <div class="device-controls"><button type="button" id="device-location" class="button secondary small" aria-pressed="false">Show my location</button><button type="button" id="follow-device" class="button secondary small" aria-pressed="false" hidden>Follow me</button><button type="button" id="retry-route" class="button secondary small" hidden>Retry road route</button><span id="device-location-status" role="status">Location is off.</span></div><button type="button" id="map-overview" class="map-overview" aria-label="Show route overview" title="Show route overview">{% include 'webapp/icon.html' with name='locate' %}</button><div class="map-footnote"><span><i class="legend-route"></i> Your route</span><span><i class="legend-approach"></i> To pickup</span><span><i class="legend-device"></i> You</span></div></div>
       </div><div class="ride-extras">
-        {% include 'webapp/ride_offers.html' %}
+        {% if user.role != 'DRIVER' %}{% include 'webapp/ride_offers.html' %}{% endif %}
         <article id="journey-progress" class="panel journey-progress" hidden aria-label="Trip progress"><div class="panel-heading"><div><div class="eyebrow">YOUR JOURNEY, AT A GLANCE</div><h2 id="journey-progress-title"></h2></div><span class="live-label"><span class="status-dot"></span>TRIP</span></div><ol id="journey-progress-steps" class="journey-progress-steps"></ol><div id="journey-estimate" class="journey-estimate" role="status"></div><p class="form-hint">Road travel estimates. Traffic and time spent at stops can affect arrival.</p></article>
         {% if user.role == 'RIDER' %}
         <article class="panel journey-hub"><div class="panel-heading"><div><div class="eyebrow">FAMILIAR PLACES. FRESH PLANS.</div><h2>Go there again</h2></div><button type="button" id="recent-trips-history" class="plain-link">All trips ↗</button></div><p class="muted">Your recent journeys, ready for another visit.</p><div id="recent-trips" aria-live="polite">{% include 'webapp/loading.html' with label='Loading your journeys…' %}</div><button type="button" id="retry-recent-trips" class="plain-link" hidden>Try again</button></article>
@@ -137,6 +138,10 @@
         {% endif %}
       </div></div>
     </section>
+    {% if user.role == 'DRIVER' %}
+    <section id="tab-ride-offers" class="tab-panel" hidden><div class="page-heading"><div><h1>Ride offers</h1><p>Publish a departure and manage your routes across Bangladesh.</p></div></div>
+      {% include 'webapp/ride_offers.html' %}
+    </section>{% endif %}
     <section id="tab-history" class="tab-panel" hidden>
       <div class="page-heading"><div class="eyebrow">THE PLACES YOU'VE BEEN</div><h1>Your journeys.</h1></div>
       <div class="panel">

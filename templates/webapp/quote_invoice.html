@@ -1,6 +1,40 @@
-{% extends 'webapp/base.html' %}{% load static %}
-{% block content %}<section class="receipt-page wrap"><article class="panel receipt-document">
-<h1>{% if prepaid %}Payment invoice · {{ prepaid.get_status_display }}{% else %}Unpaid fare invoice{% endif %}</h1>{% if offer %}<p>{{ offer.origin }} → {{ offer.destination }}</p><p>{{ method }} · Departure {{ offer.departure }}</p>{% else %}<p>{{ quote.pickup_label }} → {{ quote.destination_label }}</p>
-<p>{{ method }} · Quote {{ quote.pk }}</p>{% if prepaid %}<p>Transaction {{ prepaid.pk }} · {{ prepaid.created_at }}</p>{% else %}<p>Valid until {{ quote.expires_at }}</p>{% endif %}{% endif %}<strong>Total {% firstof currency quote.currency %} {{ total }}</strong>
-</article><button class="button receipt-actions" id="print-receipt">Print / save PDF</button></section>{% endblock %}
+{% extends 'webapp/base.html' %}{% load static tz %}
+{% block title %}Fare document · Nori{% endblock %}
+{% block content %}{% timezone "Asia/Dhaka" %}
+<section class="receipt-page wrap"><article class="panel receipt-document" data-total="{{ total }}" data-wallet-balance="{{ user.nori_wallet.balance|default:'0' }}" data-wallet-currency="{% firstof user.nori_wallet.currency quote.currency currency %}" data-payable="{% if not expired and not prepaid %}yes{% endif %}">
+<header class="invoice-heading"><img src="{% static 'webapp/mark.svg' %}" alt="Nori" width="48" height="48"><div><span class="eyebrow">NORI MOBILITY</span>
+<h1>{% if prepaid.status == 'PAID' %}Payment receipt{% elif prepaid %}Payment invoice{% else %}Unpaid fare invoice{% endif %}</h1></div></header>
+<p class="pill">{% if prepaid %}{{ prepaid.get_status_display }} · Demo{% elif expired %}Expired{% else %}Unpaid{% endif %}</p>
+<div class="route-summary"><small>PICKUP</small>{% firstof offer.origin quote.pickup_label %}<small>DESTINATION</small>{% firstof offer.destination quote.destination_label %}</div>
+<dl class="receipt-details"><div><dt>Customer</dt><dd>{% firstof user.get_full_name user.username %}</dd></div>
+{% if quote %}<div><dt>Quote reference</dt><dd>{{ quote.pk }}</dd></div><div><dt>Issued</dt><dd>{{ quote.created_at|date:"j M Y, g:i A" }} Dhaka</dd></div>
+<div><dt>Valid until</dt><dd>{{ quote.expires_at|date:"j M Y, g:i A" }} Dhaka</dd></div><div><dt>{{ quote.vehicle_class|title }} · Estimated journey</dt><dd>{{ quote.distance_km }} km · {{ quote.estimated_minutes }} min</dd></div>
+{% if quote.distance_fare != None %}<div><dt>Distance fare</dt><dd>{{ quote.currency }} {{ quote.distance_fare }}</dd></div>{% endif %}
+{% if quote.service_charge != None %}<div><dt>Service charge</dt><dd>{{ quote.currency }} {{ quote.service_charge }}</dd></div>{% endif %}
+{% if quote.vat_amount != None %}<div><dt>VAT</dt><dd>{{ quote.currency }} {{ quote.vat_amount }}</dd></div>{% endif %}
+<div><dt>Quoted fare</dt><dd>{{ quote.currency }} {{ quote.fare }}</dd></div>{% if discount > 0 %}<div><dt>Discount</dt><dd>−{{ quote.currency }} {{ discount }}</dd></div>{% endif %}
+{% else %}<div><dt>Offer reference</dt><dd>{{ offer.pk }}</dd></div><div><dt>Departure</dt><dd>{{ offer.departure|date:"j M Y, g:i A" }} Dhaka</dd></div>{% endif %}
+<div><dt>Payment method</dt><dd data-invoice-method>{{ method }}</dd></div></dl>
+<div class="receipt-total"><span>{% if prepaid.status == 'PAID' %}Amount paid{% else %}Fare total{% endif %}</span><strong>{% firstof currency quote.currency %} {{ total }}</strong></div>
+<a class="plain-link" href="{% url 'supportdesk:home' %}">Nori Help &amp; support</a></article>
+{% if offer %}
+<form class="panel invoice-checkout" data-currency="{{ currency }}" action="{% url 'webapp:dashboard' %}?workspace=personal" method="post">
+  {% csrf_token %}
+  <input type="hidden" name="confirm_offer" value="{{ offer.pk }}">
+  <input type="hidden" name="reviewed_fare" value="{{ offer.fare }}">
+  <input type="hidden" name="reviewed_departure" value="{{ offer.departure.isoformat }}">
+  <label>Payment method<select name="method">
+    <option value="CASH">Cash after the trip</option>
+    <option value="WALLET">Nori Wallet · demo credits</option>
+    <option value="SSL_DEMO">SSLCOMMERZ · simulated payment</option>
+  </select></label>
+  <label data-offer-channel hidden>Demo payment channel<select name="channel">
+    <option value="BKASH">bKash</option><option value="NAGAD">Nagad</option>
+    <option value="CARD">Card</option><option value="BANK">Bank</option>
+  </select></label>
+  <p role="status" data-balance></p>
+  <button class="button" type="submit">Confirm booking with cash</button>
+</form>
+{% endif %}
+<button class="button receipt-actions" id="print-receipt">Print / save PDF</button></section>{% endtimezone %}{% endblock %}
 {% block scripts %}<script src="{% static 'webapp/receipt.js' %}" defer></script>{% endblock %}

@@ -5,6 +5,7 @@
 <section class="receipt-page wrap">
   <div class="receipt-actions"><a class="plain-link" href="{% url 'webapp:dashboard' %}?ride={{ ride.id }}">← Back to trip</a><button class="button secondary small" id="print-receipt" type="button" {% if payment.method == "CASH" %}hidden disabled{% endif %}>Print / save PDF</button></div>
   <article class="panel receipt-document">
+    <header class="invoice-heading"><img src="{% static 'webapp/mark.svg' %}" width="48" height="48" alt="Nori"><span>Nori Mobility</span></header>
     <div class="panel-heading"><div><div class="eyebrow">NORI · YOUR JOURNEY</div><h1>{% if payment.is_demo %}Payment invoice{% elif payment.status == 'PAID' %}Trip receipt{% else %}Trip summary{% endif %}</h1></div><span class="pill {% if payment.status == 'PAID' %}success{% else %}warning{% endif %}">{{ payment.get_status_display }}</span></div>
     {% if payment.method == 'CASH' and payment.commission_due_at and not driver_copy %}
     <p>Payment method · COD</p><div class="receipt-total"><span>Total cost{% if fare_summary.coupon_code %} after {{ fare_summary.coupon_code }} savings of {{ payment.currency }} {{ fare_summary.discount_applied }}{% endif %}</span><strong>{{ payment.currency }} {{ payment.amount }}</strong></div>
@@ -33,6 +34,10 @@
     <p class="form-hint">{% if payment.status == 'REFUNDED' %}Refunded {{ payment.currency }} {{ payment.refunded_amount }}.{% elif payment.status == 'PAID' %}Payment received. Thank you for riding with Nori.{% else %}Payment is still pending. This summary is not confirmation of payment.{% endif %}</p>
     {% endif %}
   </article>
+  {% for message in messages %}<p role="status">{{ message }}</p>{% endfor %}
+  {% if can_checkout %}<form class="receipt-actions" method="post" action="{% url 'webapp:receipt-checkout' ride.pk %}">{% csrf_token %}
+    <button class="button" type="submit">Continue to secure card payment · {{ payment.currency }} {{ payment.amount }}</button>
+  </form>{% endif %}
 </section>
 {% endblock %}
 {% block scripts %}<script src="{% static 'webapp/receipt.js' %}" defer></script>{% endblock %}

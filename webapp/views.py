@@ -4,6 +4,8 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import LoginView
 from django.core.cache import cache
 from django.core.exceptions import PermissionDenied
+from django.db import transaction
+from zoneinfo import ZoneInfo
 from django.db.models import Count, Q, Sum
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -16,10 +18,10 @@ from rest_framework.exceptions import ValidationError
 from accounts.models import User
 from drivers.models import DriverProfile
 from payments.models import DEMO_METHODS, Payment
-from rides.models import ACTIVE_STATUSES, Ride
+from rides.models import ACTIVE_STATUSES, DriverRideOffer, Ride
 
 from .forms import RegistrationForm
-from .ride_offers import RideOfferForm, dashboard_offers, eligible_drivers
+from .ride_offers import DepartureEditForm, RideOfferForm, dashboard_offers, departure_groups, eligible_drivers
 
 
 def auth_limited(request):
@@ -91,13 +93,20 @@ def dashboard(request):
                 "latitude": settings.MAP_CENTER_LATITUDE, "longitude": settings.MAP_CENTER_LONGITUDE},
     }
     can_post = request.user.role == "DRIVER" and eligible_drivers().filter(user=request.user).exists()
-    form = RideOfferForm(request.POST if request.method == "POST" else None)
+    with timezone.override(ZoneInfo("Asia/Dhaka")):
+        form = RideOfferForm(request.POST if request.method == "POST" else None)
+        if request.method == "POST":
+            form.is_valid()
     offer_error = ""
     if request.method == "POST" and "confirm_offer" in request.POST:
         from rest_framework.exceptions import APIException
         from .ride_offers import confirm_offer
         try:
-            ride = confirm_offer(request.user, request.POST.get("confirm_offer"), request.POST.get("method"), request.POST.get("channel"))
+            ride = confirm_offer(
+                request.user, request.POST.get("confirm_offer"), request.POST.get("method"),
+                request.POST.get("channel"), reviewed_fare=request.POST.get("reviewed_fare"),
+                reviewed_departure=request.POST.get("reviewed_departure"),
+            )
         except APIException as exc:
             offer_error = str(exc.detail)
         else:
@@ -114,7 +123,8 @@ def dashboard(request):
         "app_config": config, "offer_error": offer_error,
         "commission_dues": Payment.objects.filter(ride__driver=request.user, commission_due_at__isnull=False, commission_paid_at__isnull=True),
         "restricted_until": DriverProfile.objects.filter(user=request.user, restricted_until__gt=timezone.now()).values_list("restricted_until", flat=True).first(), "offers": dashboard_offers(request), "can_post_offer": can_post,
-        "offer_form": form, "offer_places": request.user.saved_places.all(),
+        "departure_groups": departure_groups(request.user) if request.user.role == "DRIVER" else (),
+        "now": timezone.now(), "offer_form": form, "offer_places": request.user.saved_places.all(),
     })
 
 
@@ -130,12 +140,33 @@ def receipt(request, ride_id):
         ),
         ride_id=ride_id,
     )
+    can_checkout = (settings.CARD_PAYMENTS_ENABLED and payment.method == "CARD"
+                    and payment.status == Payment.Status.PENDING and payment.ride.rider_id == request.user.pk)
     return render(request, "webapp/receipt.html", {
+        "can_checkout": can_checkout,
         "payment": payment, "ride": payment.ride,
         "driver_copy": request.user.pk == payment.ride.driver_id,
         "driver_net": payment.amount - payment.platform_fee,
         "fare_summary": fare_summary(payment.ride),
     })
+
+
+@login_required
+@never_cache
+@require_http_methods(["POST"])
+def receipt_checkout(request, ride_id):
+    from django.contrib import messages
+    from payments.services import create_checkout
+    from rest_framework.exceptions import APIException
+
+    get_object_or_404(Payment, ride_id=ride_id, ride__rider=request.user)
+    try:
+        destination = create_checkout(request.user, ride_id)
+    except APIException as exc:
+        detail = exc.detail.get("detail") if isinstance(exc.detail, dict) else exc.detail
+        messages.error(request, detail)
+        destination = None
+    return redirect(destination or reverse("webapp:receipt", args=[ride_id]))
 
 
 @never_cache
@@ -312,8 +343,8 @@ def quote_invoice(request, pk):
     from rides.models import RideQuote
     from rides.services import validate_promo
     quote = get_object_or_404(RideQuote, pk=pk, rider=request.user)
-    method = request.GET.get("method")
-    if method not in DEMO_METHODS:
+    method = request.GET.get("method", "CASH")
+    if method not in DEMO_METHODS and method != "CASH" and not (method == "CARD" and settings.CARD_PAYMENTS_ENABLED):
         from django.http import Http404
         raise Http404
     prepaid = getattr(quote, "demo_prepayment", None)
@@ -326,7 +357,7 @@ def quote_invoice(request, pk):
         except ValidationError as exc:
             from django.http import HttpResponseBadRequest
             return HttpResponseBadRequest("Coupon unavailable. Refresh the quote.")
-    return render(request, "webapp/quote_invoice.html", {"quote": quote, "prepaid": prepaid, "total": total, "method": dict(Ride.PaymentMethod.choices)[method]})
+    return render(request, "webapp/quote_invoice.html", {"expired": quote.expires_at <= timezone.now(), "discount": quote.fare - total, "quote": quote, "prepaid": prepaid, "total": total, "method": dict(Ride.PaymentMethod.choices)[method]})
 
 
 @login_required
@@ -335,10 +366,57 @@ def quote_invoice(request, pk):
 def offer_invoice(request, pk):
     from rides.models import DriverRideOffer
     from django.http import Http404
-    method = request.GET.get("method")
-    if request.user.role != "RIDER" or method not in DEMO_METHODS:
+    method = request.GET.get("method", "CASH")
+    if request.user.role != "RIDER" or method != "CASH" and method not in DEMO_METHODS:
         raise Http404
-    offer = get_object_or_404(DriverRideOffer, pk=pk, booking__isnull=True, fare__isnull=False,
+    offer = get_object_or_404(DriverRideOffer, pk=pk, cancelled_at__isnull=True, booking__isnull=True, fare__isnull=False,
         departure__gt=timezone.now(), driver_id__in=eligible_drivers().values("user_id"))
     return render(request, "webapp/quote_invoice.html", {"offer": offer, "total": offer.fare,
         "currency": settings.RIDE_CURRENCY, "method": dict(Ride.PaymentMethod.choices)[method]})
+
+
+@login_required
+@never_cache
+@require_http_methods(["GET", "POST"])
+@transaction.atomic
+def manage_offer(request, pk):
+    if request.user.role != "DRIVER":
+        raise PermissionDenied
+    offer = get_object_or_404(DriverRideOffer.objects.select_for_update(), driver=request.user, pk=pk)
+    if offer.booking_id:
+        from decimal import Decimal, InvalidOperation
+        from rest_framework.exceptions import APIException
+        from rides.services import cancellation_preview, transition_ride
+
+        try:
+            preview = cancellation_preview(request.user, offer.booking_id)
+            if request.method == "POST":
+                if request.POST.get("action") != "cancel" or not request.POST.get("status"):
+                    raise PermissionDenied
+                transition_ride(request.user, offer.booking_id, "cancel", reason="Rider cancelled departure",
+                                expected_status=request.POST["status"],
+                                expected_cancellation_fee=Decimal(request.POST.get("fee", "")))
+                return redirect(reverse("webapp:dashboard") + "?workspace=personal#ride-offers")
+        except (APIException, InvalidOperation) as exc:
+            return render(request, "webapp/manage_offer.html", {
+                "offer": offer, "error": getattr(exc, "detail", "Review the cancellation terms again."),
+            }, status=409)
+        return render(request, "webapp/manage_offer.html", {"offer": offer, "preview": preview})
+    editable = not offer.booking_id and not offer.cancelled_at and offer.departure > timezone.now()
+    action = request.POST.get("action")
+    with timezone.override(ZoneInfo("Asia/Dhaka")):
+        form = DepartureEditForm(request.POST if action == "edit" else None, instance=offer)
+        if request.method == "POST":
+            if action == "delete":
+                offer.delete()
+            elif action == "cancel" and editable:
+                offer.cancelled_at = timezone.now()
+                offer.save(update_fields=["cancelled_at"])
+            elif action == "edit" and editable and eligible_drivers().filter(user=request.user).exists():
+                if not form.is_valid():
+                    return render(request, "webapp/manage_offer.html", {"offer": offer, "form": form, "editable": True}, status=422)
+                form.save()
+            else:
+                raise PermissionDenied
+            return redirect(reverse("webapp:dashboard") + "?workspace=personal#ride-offers")
+        return render(request, "webapp/manage_offer.html", {"offer": offer, "form": form, "editable": editable})

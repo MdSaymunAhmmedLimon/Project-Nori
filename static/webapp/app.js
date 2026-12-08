@@ -1779,11 +1779,12 @@
         <label>Payment method
           <select id="payment-method">
             <option value="CASH">COD · pay your rider</option>
+            ${config.cardPayments ? '<option value="CARD">Card · pay securely after the trip</option>' : ''}
             <option value="WALLET">Nori Wallet · prepay with demo credits</option>
             <option value="SSL_DEMO">SSLCOMMERZ · demo prepayment</option>
           </select>
         </label>
-        <a id="quote-invoice" class="plain-link" target="_blank" rel="noopener" hidden>Print unpaid invoice ↗</a>
+        <a id="quote-invoice" class="plain-link" href="/app/quotes/${quote.id}/invoice/">Review fare invoice ↗</a>
         <p id="payment-hint" class="form-hint" aria-live="polite">Pay your rider in cash after the trip.</p>
         <button type="button" id="booking-wallet-link" class="plain-link" hidden>Open Nori Wallet to top up →</button>
         <button id="request-ride" class="button full">${isSchedule ? 'Confirm scheduled ride' : 'Request a ride'} <span>→</span></button>
@@ -1795,15 +1796,76 @@
     $('#quote-result').focus({preventScroll:true});
     if (!window.NoriBookingSheet?.reveal($('#quote-result'))) $('#quote-result').scrollIntoView({block:'nearest', behavior:scrollBehavior()});
 
-    $('#quote-invoice').addEventListener('click', event => {
-      event.currentTarget.href = `/app/quotes/${quote.id}/invoice/?method=${$('#payment-method').value}&coupon=${encodeURIComponent(state.appliedPromo || '')}`;
+    $('#quote-invoice').addEventListener('click', async event => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+      event.preventDefault();
+      const link = event.currentTarget;
+      const coupon = state.appliedPromo || '';
+      const url = new URL(link.href);
+      url.searchParams.set('coupon', coupon);
+      const dialog = document.createElement('dialog');
+      dialog.className = 'invoice-review';
+      dialog.setAttribute('aria-label', 'Review fare invoice');
+      dialog.innerHTML = '<form method="dialog"><button class="button secondary">Close invoice</button></form><p role="status">Loading your fare invoice…</p>';
+      document.body.append(dialog);
+      dialog.addEventListener('close', () => dialog.remove(), {once:true});
+      dialog.showModal();
+      const status = dialog.querySelector('[role="status"]');
+      try {
+        const response = await fetch(url, {credentials:'same-origin'});
+        if (!response.ok) throw new Error('Unable to load this invoice. Close and try again.');
+        const documentCopy = new DOMParser().parseFromString(await response.text(), 'text/html');
+        const invoice = documentCopy.querySelector('.receipt-document');
+        if (!invoice || state.quote?.id !== quote.id) throw new Error('Refresh your fare estimate.');
+        if (!dialog.open) return;
+        dialog.append(invoice);
+        const controls = document.createElement('div');
+        controls.innerHTML = '<label>Payment method<select></select></label><p role="status"></p><button class="button" type="button">Confirm booking</button> <a class="plain-link" target="_blank" rel="noopener">Printable invoice ↗</a>';
+        dialog.append(controls);
+        const method = controls.querySelector('select');
+        const confirm = controls.querySelector('button');
+        const hint = controls.querySelector('p');
+        const original = $('#payment-method');
+        method.replaceChildren(...Array.from(original.options, option => option.cloneNode(true)));
+        method.value = original.value;
+        const update = () => {
+          url.searchParams.set('method', method.value);
+          controls.querySelector('a').href = url;
+          invoice.querySelector('[data-invoice-method]').textContent = method.selectedOptions[0].textContent;
+          const balance = Number(invoice.dataset.walletBalance);
+          const total = Number(invoice.dataset.total);
+          const wallet = method.value === 'WALLET';
+          const compatible = invoice.dataset.walletCurrency === quote.currency;
+          hint.textContent = wallet ? 'Demo wallet balance: ' + invoice.dataset.walletCurrency + ' ' + balance.toFixed(2) +
+            (compatible && balance >= total ? ' · After payment: ' + (balance - total).toFixed(2) : ' · Insufficient eligible balance') :
+            method.value === 'SSL_DEMO' ? 'Simulated checkout. No real funds will move.' : 'Pay your rider after the trip.';
+          confirm.disabled = invoice.dataset.payable !== 'yes' || (wallet && (!compatible || balance < total));
+          confirm.textContent = method.value === 'SSL_DEMO' ? 'Continue to demo checkout' : wallet ? 'Confirm wallet payment and booking' :
+            method.value === 'CARD' ? 'Book with card payment after trip' : 'Confirm booking with cash';
+          if (method.value === 'CARD') hint.textContent = 'Open the trip invoice after completion to pay by card.';
+        };
+        method.addEventListener('change', update);
+        update();
+        status.remove();
+        confirm.addEventListener('click', () => {
+          if (state.quote?.id !== quote.id || (state.appliedPromo || '') !== coupon) {
+            hint.textContent = 'Your fare changed. Close this invoice and review the new quote.';
+            confirm.disabled = true;
+            return;
+          }
+          original.value = method.value;
+          original.dispatchEvent(new Event('change'));
+          dialog.close();
+          $('#request-ride').click();
+        });
+      } catch (error) { status.textContent = error.message; }
     });
     $('#booking-wallet-link').addEventListener('click', () => changeTab('wallet').catch(error => toast(error.message, true)));
     $('#payment-method').addEventListener('change', async () => {
       const method = $('#payment-method').value;
       const demo = isDemoMethod(method);
       const invoice = $('#quote-invoice');
-      invoice.hidden = !demo;
+      invoice.hidden = false;
       invoice.href = `/app/quotes/${quote.id}/invoice/?method=${method}&coupon=${encodeURIComponent(state.appliedPromo || '')}`;
       ui.hide($('#booking-wallet-link'), method !== 'WALLET');
       ui.text($('#request-ride'), demo ? (isSchedule ? 'Prepay & reserve · demo →' : 'Prepay & request ride · demo →') : (isSchedule ? 'Confirm scheduled ride →' : 'Request a ride →'));
@@ -2140,11 +2202,16 @@
   }
 
   async function start() {
+    document.querySelector('[data-dismiss-offer]')?.addEventListener('click', event => {
+      const details = event.currentTarget.closest('details');
+      details.open = false;
+      details.querySelector('summary').focus();
+    });
     document.querySelectorAll('#ride-offers select[name="method"]').forEach(select => {
       const invoice = select.form.querySelector('[data-offer-invoice]');
       const channel = select.form.querySelector('[data-offer-channel]');
       const update = () => {
-        invoice.hidden = !isDemoMethod(select.value);
+        invoice.hidden = false;
         const url = new URL(invoice.href);
         url.searchParams.set('method', select.value);
         invoice.href = url;

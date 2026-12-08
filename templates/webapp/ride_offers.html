@@ -1,6 +1,6 @@
 {% load tz %}
 <article class="panel" id="ride-offers">
-  <div class="panel-heading"><h2>Ride offers</h2></div>
+  <div class="panel-heading"><h2>{% if user.role == "DRIVER" %}Your departures{% else %}Ride offers{% endif %}</h2></div>
   {% if offer_error %}<p role="alert">{{ offer_error }}</p>{% endif %}
   {% if restricted_until %}<p role="status">Ride access restricted until {{ restricted_until }}.</p>{% endif %}
   {% for message in messages %}<p role="status">{{ message }}</p>{% endfor %}
@@ -14,7 +14,7 @@
   </form>{% endfor %}
   {% if can_post_offer %}
     <details {% if offer_form.errors %}open{% endif %}>
-      <summary>Offer a ride</summary>
+      <summary>Create ride offer</summary>
       <form method="post" action="?workspace=personal#ride-offers">
         {% csrf_token %}
         <p>Search for each address and select a result.</p>
@@ -28,25 +28,39 @@
           <div id="offer-destination-places" class="places-dropdown" hidden></div>
           {{ offer_form.destination_lat.as_hidden }} {{ offer_form.destination_lon.as_hidden }}
           {% if offer_form.destination_lat.errors or offer_form.destination_lon.errors %}<p>Select a location from search results.</p>{% endif %}</div>
-        <p><label for="{{ offer_form.departure.id_for_label }}">Departure ({% get_current_timezone as zone %}{{ zone }})</label> {{ offer_form.departure }} {{ offer_form.departure.errors }}</p>
+        <p><label for="{{ offer_form.departure.id_for_label }}">Departure (Bangladesh time)</label> {{ offer_form.departure }} {{ offer_form.departure.errors }}</p>
         <p><label>Fare ({{ app_config.currency }}) {{ offer_form.fare }}</label>{{ offer_form.fare.errors }}</p>
         <button class="button primary" type="submit">Post ride offer</button>
+        <button class="button secondary" type="button" data-dismiss-offer>Cancel</button>
       </form>
     </details>
   {% elif user.role == 'DRIVER' %}
     <p>Posting requires an approved profile, a current license, and unrestricted ride access.</p>
   {% endif %}
+  {% if user.role == 'DRIVER' %}
+  {% for heading, departures in departure_groups %}
+  <section class="departure-group"><h3>{{ heading }}</h3>
+  {% for offer in departures %}
+    <details class="offer-entry"><summary>{{ offer.origin }} → {{ offer.destination }} · {% if offer.cancelled_at %}Cancelled{% elif offer.booking_id %}{{ offer.booking.get_status_display }}{% elif offer.departure <= now %}Expired{% else %}Active · Upcoming{% endif %}</summary>
+      <p>{{ offer.departure|timezone:"Asia/Dhaka"|date:"j M Y, g:i A" }} Bangladesh time · {{ app_config.currency }} {{ offer.fare|default_if_none:"—" }}</p>
+      {% if offer.booking.status != 'COMPLETED' and offer.booking.status != 'CANCELLED' %}<a class="plain-link" href="{% url 'webapp:manage-offer' offer.pk %}">Manage departure</a>{% endif %}
+    </details>
+  {% empty %}<p class="muted">No departures in this group.</p>{% endfor %}
+  </section>{% endfor %}
+  {% else %}
   {% for offer in offers %}
     <p><strong>{{ offer.origin }} &rarr; {{ offer.destination }}</strong>
       {% if offer.saved_match %}<span class="pill">Your saved place</span>{% endif %}<br>
-      {{ offer.departure|date:"M j, Y, H:i T" }} · {{ offer.driver.get_full_name|default:offer.driver.username }}
+      {{ offer.departure|timezone:"Asia/Dhaka"|date:"j M Y, g:i A" }} Bangladesh time · {{ offer.driver.get_full_name|default:offer.driver.username }}
       {% if offer.fare %} · {{ app_config.currency }} {{ offer.fare }}{% endif %}
     </p>
     {% if user.role == 'RIDER' and offer.coordinates and offer.fare %}
     <details><summary>Interested in this ride?</summary><form method="post">{% csrf_token %}
       <input type="hidden" name="confirm_offer" value="{{ offer.pk }}">
+      <input type="hidden" name="reviewed_fare" value="{{ offer.fare }}">
+      <input type="hidden" name="reviewed_departure" value="{{ offer.departure.isoformat }}">
       <label>Payment method<select name="method"><option value="CASH">COD</option><option value="WALLET">Nori Wallet (demo)</option><option value="SSL_DEMO">SSLCOMMERZ (demo)</option></select></label>
-      <a class="plain-link" href="{% url 'webapp:offer-invoice' offer.pk %}" data-offer-invoice hidden target="_blank" rel="noopener">Print unpaid invoice ↗</a>
+      <a class="plain-link" href="{% url 'webapp:offer-invoice' offer.pk %}" data-offer-invoice hidden target="_blank" rel="noopener">Review fare invoice ↗</a>
       <label hidden data-offer-channel>SSLCOMMERZ demo channel<select name="channel"><option value="BKASH">bKash</option><option value="NAGAD">Nagad</option><option value="CARD">Card</option><option value="BANK">Bank</option></select></label>
       <button class="button">Confirm ride for {{ app_config.currency }} {{ offer.fare }}</button>
     </form></details>{% endif %}
@@ -55,4 +69,5 @@
   {% endfor %}
   {% if offers.has_previous %}<a href="?workspace=personal&amp;offer_page={{ offers.previous_page_number }}#ride-offers">Previous offers</a>{% endif %}
   {% if offers.has_next %}<a href="?workspace=personal&amp;offer_page={{ offers.next_page_number }}#ride-offers">More offers</a>{% endif %}
+{% endif %}
 </article>

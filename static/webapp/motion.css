@@ -82,7 +82,7 @@ html[data-motion="cinematic"] .button:hover .ui-icon:last-child { translate: 2px
 .workspace-indicator {
   position: absolute; pointer-events: none; z-index: -1;
   top: 0; left: 0; width: var(--nav-width); height: var(--nav-height);
-  translate: var(--nav-x) var(--nav-y); background: #1b353b;
+  translate: var(--nav-x) var(--nav-y); background: var(--nav-selected);
   border-radius: 10px; box-shadow: inset 3px 0 var(--accent);
 }
 .workspace-nav[data-motion-indicator="ready"] .workspace-indicator {

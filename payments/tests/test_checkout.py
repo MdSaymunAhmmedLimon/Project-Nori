@@ -113,6 +113,24 @@ class CheckoutTests(APITestCase):
         self.assertEqual(self.client.post(f"/api/payments/{self.ride.pk}/cash/", {}).status_code, 409)
 
     @patch("payments.services.stripe.checkout.Session.create")
+    def test_invoice_requires_customer_confirmation_before_checkout(self, create):
+        url = f"/app/rides/{self.ride.pk}/receipt/"
+        self.client.force_login(self.rider)
+        self.assertContains(self.client.get(url), "Continue to secure card payment")
+        create.assert_not_called()
+        self.client.force_login(self.driver)
+        self.assertEqual(self.client.post(url + "checkout/").status_code, 404)
+        create.assert_not_called()
+        self.client.force_login(self.rider)
+        create.return_value = SimpleNamespace(id="cs_invoice", url="https://checkout.stripe.com/test/invoice",
+                                              expires_at=int(time.time()) + 3600)
+        for _ in range(2):
+            self.assertEqual(self.client.post(url + "checkout/").url, create.return_value.url)
+        create.assert_called_once()
+        self.payment.refresh_from_db()
+        self.assertEqual(self.payment.status, "PENDING")
+
+    @patch("payments.services.stripe.checkout.Session.create")
     def test_commission_checkout_settles_only_the_driver_debt(self, create):
         from payments.services import create_checkout
         self.payment.method = "CASH"
