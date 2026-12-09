@@ -1718,7 +1718,10 @@
     const isSchedule = $('#booking-type-select')?.value === 'SCHEDULE';
     ui.html($('#quote-result'), `
       <div class="fare-box">
-        <div class="eyebrow">YOUR UPFRONT FARE</div>
+        <div class="eyebrow">Nori · Secure checkout</div>
+        <ol class="checkout-progress" aria-label="Checkout progress"><li aria-current="step">Booking</li><li>Payment</li><li>Confirmation</li><li>Receipt</li></ol>
+        <div class="route-summary"><small>Pickup</small>${esc(quote.pickup_label)}<small>Destination</small>${esc(quote.destination_label)}</div>
+        <p class="form-hint">Booking reference · ${esc(quote.id)}</p>
         <div class="fare-amount" id="fare-amount-display">${amount(quote.fare,quote.currency)}</div>
         <div class="fare-meta">
           <span>≈ ${esc(quote.distance_km)} km</span>
@@ -1869,10 +1872,17 @@
         if (!state.quote || state.quote.id !== quoteId || state.quoteVersion !== version) throw new Error('Your booking changed. Close checkout and get a fresh fare.');
         booked = await api(currentIsSchedule ? 'rides/schedule/' : 'rides/', {method:'POST', data:{...payload, ...demo}});
       };
-      if (paymentMethod === 'SSL_DEMO') {
-        const done = await demoCheckout({amount:state.couponTotal ?? state.quote.fare, currency:state.quote.currency,
+      if (isDemoMethod(paymentMethod)) {
+        const quote = state.quote;
+        const wallet = paymentMethod === 'WALLET' ? await api('payments/wallet/') : null;
+        const rows = [['Pickup', quote.pickup_label], ['Destination', quote.destination_label], ['Vehicle', quote.vehicle_class],
+          ['Distance fare', amount(quote.distance_fare, quote.currency)], ['Service charge', amount(quote.service_charge, quote.currency)],
+          ['VAT', amount(quote.vat_amount, quote.currency)]];
+        if (state.couponTotal != null) rows.push(['Discount', amount(quote.fare - state.couponTotal, quote.currency)]);
+        const done = await demoCheckout({method:paymentMethod, wallet, reference:quoteId, rows, amount:state.couponTotal ?? quote.fare, currency:state.quote.currency,
           purpose:currentIsSchedule ? 'Prepay your Nori reservation' : 'Prepay your Nori ride'}, submitBooking);
-        if (!done) return;
+        if (done) { resetBookingPreferences(); location.assign("/app/quotes/" + quoteId + "/confirmation/"); }
+        return;
       } else await submitBooking({});
       resetBookingPreferences();
       if (currentIsSchedule) {

@@ -14,11 +14,12 @@
 {% if quote.vat_amount != None %}<div><dt>VAT</dt><dd>{{ quote.currency }} {{ quote.vat_amount }}</dd></div>{% endif %}
 <div><dt>Quoted fare</dt><dd>{{ quote.currency }} {{ quote.fare }}</dd></div>{% if discount > 0 %}<div><dt>Discount</dt><dd>−{{ quote.currency }} {{ discount }}</dd></div>{% endif %}
 {% else %}<div><dt>Offer reference</dt><dd>{{ offer.pk }}</dd></div><div><dt>Departure</dt><dd>{{ offer.departure|date:"j M Y, g:i A" }} Dhaka</dd></div>{% endif %}
+{% if prepaid %}<div><dt>Transaction reference</dt><dd>{{ prepaid.pk }}</dd></div><div><dt>Payment time</dt><dd>{{ prepaid.created_at|date:"j M Y, g:i A" }} Dhaka</dd></div>{% endif %}
 <div><dt>Payment method</dt><dd data-invoice-method>{{ method }}</dd></div></dl>
 <div class="receipt-total"><span>{% if prepaid.status == 'PAID' %}Amount paid{% else %}Fare total{% endif %}</span><strong>{% firstof currency quote.currency %} {{ total }}</strong></div>
 <a class="plain-link" href="{% url 'supportdesk:home' %}">Nori Help &amp; support</a></article>
 {% if not expired and not prepaid and request.GET.print != '1' %}
-<form class="panel invoice-checkout" data-currency="{% firstof currency quote.currency %}" {% if quote %}data-quote="{{ quote.pk }}" hidden{% else %}data-offer-payment="{{ offer.fare }}"{% endif %} action="{% url 'webapp:dashboard' %}?workspace=personal" method="post">
+<form class="panel invoice-checkout" data-currency="{% firstof currency quote.currency %}" data-pickup="{% firstof offer.origin quote.pickup_label %}" data-destination="{% firstof offer.destination quote.destination_label %}" {% if quote %}data-quote="{{ quote.pk }}" hidden{% else %}data-offer-payment="{{ offer.fare }}"{% endif %} action="{% url 'webapp:dashboard' %}?workspace=personal" method="post">
   {% csrf_token %}
   {% if offer %}
   <input type="hidden" name="confirm_offer" value="{{ offer.pk }}">

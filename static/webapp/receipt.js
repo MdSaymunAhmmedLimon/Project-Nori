@@ -51,12 +51,13 @@
       });
       const result = await response.json();
       if (!response.ok || !result.id) throw new Error(result.detail || Object.values(result).flat().join(' ') || 'Booking could not be confirmed.');
-      location.assign(reserve ? '/app/#history' : '/app/?ride=' + encodeURIComponent(result.id));
+      location.assign(['WALLET', 'SSL_DEMO'].includes(paymentMethod) ? '/app/quotes/' + draft.quote_id + '/confirmation/' : reserve ? '/app/#history' : '/app/?ride=' + encodeURIComponent(result.id));
       sessionStorage.removeItem('nori-invoice-booking');
     };
     try {
-      if (paymentMethod === 'SSL_DEMO') {
-        await window.NoriDemoCheckout({amount: invoice.dataset.total, currency: checkout.dataset.currency,
+      if (['WALLET', 'SSL_DEMO'].includes(paymentMethod)) {
+        await window.NoriDemoCheckout({method: paymentMethod, reference: draft.quote_id, wallet: {balance: invoice.dataset.walletBalance, currency: invoice.dataset.walletCurrency}, amount: invoice.dataset.total, currency: checkout.dataset.currency,
+          rows: [['Pickup', checkout.dataset.pickup], ['Destination', checkout.dataset.destination]],
           purpose: reserve ? 'Prepay your Nori reservation' : 'Prepay your Nori ride'}, book);
       } else {
         await book({});

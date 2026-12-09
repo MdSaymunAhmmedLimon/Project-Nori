@@ -20,6 +20,7 @@ urlpatterns = [
     path("app/commission/<uuid:pk>/", views.report_remittance, name="report-remittance"),
     path("app/offers/<int:pk>/manage/", views.manage_offer, name="manage-offer"),
     path("app/offers/<int:pk>/invoice/", views.offer_invoice, name="offer-invoice"),
+    path("app/quotes/<uuid:pk>/confirmation/", views.payment_confirmation, name="payment-confirmation"),
     path("app/quotes/<uuid:pk>/invoice/", views.quote_invoice, name="quote-invoice"),
     path("app/", views.dashboard, name="dashboard"),
     path("team/", position_views.team_dashboard, name="team-dashboard"),

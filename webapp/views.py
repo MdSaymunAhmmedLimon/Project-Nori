@@ -116,7 +116,7 @@ def dashboard(request):
                 return JsonResponse({"detail": detail}, status=exc.status_code)
         else:
             if request.headers.get("Accept") == "application/json":
-                return JsonResponse({"id": str(ride.pk)})
+                return JsonResponse({"id": str(ride.pk), "quote_id": str(ride.quote_id)})
             return redirect(reverse("webapp:dashboard") + f"?ride={ride.pk}")
     elif request.method == "POST":
         if not can_post:
@@ -341,6 +341,16 @@ def report_remittance(request, pk):
     if reference and len(reference) <= 100:
         Payment.objects.filter(pk=payment.pk, commission_paid_at__isnull=True).update(remittance_reference=reference)
     return redirect("webapp:dashboard")
+
+
+@login_required
+@never_cache
+@require_http_methods(["GET", "HEAD"])
+def payment_confirmation(request, pk):
+    from payments.models import DemoPrepayment
+    payment = get_object_or_404(DemoPrepayment.objects.select_related("quote"), quote_id=pk, user=request.user)
+    ride = Ride.objects.filter(quote_id=pk, rider=request.user).first()
+    return render(request, "webapp/payment_confirmation.html", {"payment": payment, "ride": ride})
 
 
 @login_required

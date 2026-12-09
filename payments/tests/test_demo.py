@@ -59,6 +59,22 @@ class DemoPaymentTests(APITestCase):
         for url in ['/api/payments/wallet/', '/api/payments/wallet/transactions/']:
             self.assertEqual(self.client.get(url).status_code, 401)
 
+    def test_confirmation_tracks_verified_payment_and_ownership(self):
+        url = f"/app/quotes/{self.quote.pk}/confirmation/"
+        self.client.force_login(self.user)
+        self.assertEqual(self.client.get(url).status_code, 404)
+        self.topup()
+        ride_id = self.book().data["id"]
+        confirmation = self.client.get(url)
+        self.assertContains(confirmation, "Payment successful")
+        self.assertContains(confirmation, f"/app/rides/{ride_id}/receipt/?print=1")
+        transition_ride(self.user, ride_id, "cancel")
+        refunded = self.client.get(url)
+        self.assertContains(refunded, "Refunded")
+        self.assertNotContains(refunded, "Download receipt")
+        self.client.force_login(self.other)
+        self.assertEqual(self.client.get(url).status_code, 404)
+
     def test_topup_idempotency_and_history(self):
         key = str(uuid.uuid4())
         first = self.topup(request_id=key)

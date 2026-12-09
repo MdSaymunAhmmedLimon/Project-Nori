@@ -1,0 +1,23 @@
+{% extends 'webapp/base.html' %}{% load tz %}
+{% block title %}Payment confirmation · Nori{% endblock %}
+{% block content %}{% timezone "Asia/Dhaka" %}
+<section class="receipt-page wrap"><article class="panel receipt-document confirmation">
+  <span class="eyebrow">Nori · Demo payment</span>
+  {% if payment.status == 'PAID' %}
+  <span class="payment-check" aria-hidden="true">✓</span><h1>Payment successful</h1>
+  <ol class="checkout-progress" aria-label="Checkout progress"><li>Booking</li><li>Payment</li><li aria-current="step">Confirmation</li><li>Receipt</li></ol>
+  {% else %}<h1>{{ payment.get_status_display }}</h1>{% endif %}
+  <div class="receipt-total"><span>Prepaid fare</span><strong>{{ payment.currency }} {{ payment.amount }}</strong></div>
+  <div class="route-summary"><small>Pickup</small>{{ payment.quote.pickup_label }}<small>Destination</small>{{ payment.quote.destination_label }}</div>
+  <dl class="receipt-details">
+    <div><dt>Payment method</dt><dd>{{ payment.get_method_display }} {% if payment.channel %}· {{ payment.get_channel_display }}{% endif %}</dd></div>
+    <div><dt>Transaction reference</dt><dd>{{ payment.pk }}</dd></div>
+    <div><dt>Booking reference</dt><dd>{% firstof ride.pk payment.quote_id %}</dd></div>
+    <div><dt>Payment time</dt><dd>{{ payment.created_at|date:"j M Y, g:i A" }} Dhaka</dd></div>
+  </dl>
+  <div class="button-row">{% if payment.status == 'PAID' %}
+    {% if ride %}{% url 'webapp:receipt' ride.pk as receipt_url %}{% else %}{% url 'webapp:quote-invoice' payment.quote_id as receipt_url %}{% endif %}
+    <a class="button" href="{{ receipt_url }}">View receipt</a><a class="button secondary" href="{{ receipt_url }}?print=1">Download receipt</a>
+  {% endif %}
+  <a class="plain-link" href="{% url 'webapp:dashboard' %}{% if ride %}?ride={{ ride.pk }}{% else %}#history{% endif %}">{% if ride %}Continue to trip{% else %}My trips{% endif %}</a></div>
+</article></section>{% endtimezone %}{% endblock %}

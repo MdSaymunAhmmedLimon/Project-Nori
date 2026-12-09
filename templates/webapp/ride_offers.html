@@ -55,7 +55,7 @@
       {% if offer.fare %} · {{ app_config.currency }} {{ offer.fare }}{% endif %}
     </p>
     {% if user.role == 'RIDER' and offer.coordinates and offer.fare %}
-    <details><summary>Interested in this ride?</summary><form method="post" data-offer-payment="{{ offer.fare }}" data-currency="{{ app_config.currency }}">{% csrf_token %}
+    <details><summary>Interested in this ride?</summary><form method="post" data-offer-payment="{{ offer.fare }}" data-pickup="{{ offer.origin }}" data-destination="{{ offer.destination }}" data-currency="{{ app_config.currency }}">{% csrf_token %}
       <input type="hidden" name="confirm_offer" value="{{ offer.pk }}">
       <input type="hidden" name="reviewed_fare" value="{{ offer.fare }}">
       <input type="hidden" name="reviewed_departure" value="{{ offer.departure.isoformat }}">
